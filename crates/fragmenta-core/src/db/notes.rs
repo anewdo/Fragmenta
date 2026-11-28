@@ -2,10 +2,10 @@
 
 use std::collections::HashMap;
 
-use chrono::Local;
+use jiff::ZonedDateTime;
 use rusqlite::{Connection, params, params_from_iter};
 
-use super::{Db, DbError, Result, parse_timestamp};
+use super::{Db, DbError, Result, parse_timestamp, timestamp_str};
 use crate::model::{Note, NoteFilter, NoteSort};
 
 impl Db {
@@ -14,7 +14,7 @@ impl Db {
     /// 回填 id 与 created_at / updated_at（以库中数据为准）；更新不覆盖 created_at。
     pub fn upsert_note(&self, note: &mut Note) -> Result<()> {
         let conn = self.conn.lock().unwrap();
-        let now = Local::now().to_rfc3339();
+        let now = timestamp_str(&ZonedDateTime::now());
         if note.id == 0 {
             conn.execute(
                 "INSERT INTO notes (title, content, created_at, updated_at)

@@ -5,12 +5,12 @@ edition = "2024"
 
 [dependencies]
 fragmenta-core = { path = "../fragmenta-core" }
-gpui-kit = "=0.9.0"
+gpui-kit = "=0.11.0"
 global-hotkey = "0.8.0"
 tray-icon = "0.26.1"
 raw-window-handle = "0.6"
 smol = "2"
-chrono = "0.4"
+jiff = "1.0"
 thiserror = "2"
 
 image = { version = "0.25", default-features = false, features = ["ico", "png"] }
@@ -33,4 +33,4 @@ winresource = "0.1"
 
 [dev-dependencies]
 # headless 测试（#[gpui_kit::test]）需要 test-support feature
-gpui-kit = { version = "=0.9.0", features = ["test-support"] }
+gpui-kit = { version = "=0.11.0", features = ["test-support"] }

@@ -8,7 +8,6 @@ use crate::settings::SettingsState;
 use crate::settings::SettingsStore;
 use crate::todos::{TodosState, TodosStore};
 use crate::widgets::toast::{ToastState, ToastStore};
-use chrono::Local;
 use fragmenta_core::{
     db::Db,
     media::Images,
@@ -19,6 +18,7 @@ use gpui_kit::{
     AnyWindowHandle, AppContext as _, Entity, Focusable as _, TestAppContext, VisualTestContext,
     WindowOptions,
 };
+use jiff::{Timestamp, ZonedDateTime, civil::Date};
 use std::{path::PathBuf, sync::Arc};
 
 fn open_tile(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<TileView>, Arc<Db>) {
@@ -52,7 +52,7 @@ fn open_tile(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<TileView>, Arc
 }
 
 fn insert_note(db: &Db, title: &str, content: &str) -> Note {
-    let now = Local::now();
+    let now = Timestamp::now();
     let mut note = Note {
         id: 0,
         title: title.into(),
@@ -65,8 +65,8 @@ fn insert_note(db: &Db, title: &str, content: &str) -> Note {
     note
 }
 
-fn insert_todo(db: &Db, content: &str, date: chrono::NaiveDate) -> Todo {
-    let now = Local::now();
+fn insert_todo(db: &Db, content: &str, date: Date) -> Todo {
+    let now = Timestamp::now();
     let mut todo = Todo {
         id: 0,
         content: content.into(),
@@ -230,9 +230,9 @@ fn open_note_flushes_pending_writes_and_loads_latest_content(cx: &mut TestAppCon
 #[gpui_kit::test]
 fn today_todos_toggle_done_and_cancel_midnight_task_on_exit(cx: &mut TestAppContext) {
     let (handle, tile, db) = open_tile(cx);
-    let today = Local::now().date_naive();
+    let today = ZonedDateTime::now().date();
     let todo = insert_todo(&db, "今日事项", today);
-    insert_todo(&db, "昨日事项", today.pred_opt().unwrap());
+    insert_todo(&db, "昨日事项", today.yesterday().unwrap());
     cx.update_window(handle, |_, window, cx| {
         tile.update(cx, |tile, cx| {
             tile.toggle_mode(TileMode::Todos, window, cx);
@@ -268,7 +268,7 @@ fn today_todos_toggle_done_and_cancel_midnight_task_on_exit(cx: &mut TestAppCont
 #[gpui_kit::test]
 fn todo_form_collapsible_keeps_state_across_mode_switches(cx: &mut TestAppContext) {
     let (handle, tile, db) = open_tile(cx);
-    let today = Local::now().date_naive();
+    let today = ZonedDateTime::now().date();
     insert_todo(&db, "收起表单后可见的待办", today);
     cx.update_window(handle, |_, window, cx| {
         tile.update(cx, |tile, cx| {
@@ -308,7 +308,7 @@ fn todo_form_collapsible_keeps_state_across_mode_switches(cx: &mut TestAppContex
 #[gpui_kit::test]
 fn todo_form_focuses_adds_resets_and_delete_removes(cx: &mut TestAppContext) {
     let (handle, tile, db) = open_tile(cx);
-    let today = Local::now().date_naive();
+    let today = ZonedDateTime::now().date();
     cx.update_window(handle, |_, window, cx| {
         tile.update(cx, |tile, cx| {
             tile.toggle_mode(TileMode::Todos, window, cx);

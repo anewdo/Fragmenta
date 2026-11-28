@@ -4,7 +4,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use chrono::{NaiveDate, Weekday};
+use jiff::civil::{Date, Weekday};
 
 use fragmenta_core::model::Todo;
 
@@ -47,21 +47,21 @@ const TODO_ITEM_HEIGHT: Pixels = px(36.);
 
 /// 由网格单元格的日号与邻月标记还原实际日期：前导日（日号 > 15）属上月尾、
 /// 尾随日（日号 ≤ 15）属次月头——网格溢出至多 6 天，两段日号不相交。
-fn visible_date(year: i32, month: u8, day: u32, adjacent: bool) -> NaiveDate {
+fn visible_date(year: i32, month: u8, day: u32, adjacent: bool) -> Date {
     let (year, month) = if !adjacent {
-        (year, month as u32)
+        (year, month as i8)
     } else if day > 15 {
         if month == 1 {
             (year - 1, 12)
         } else {
-            (year, month as u32 - 1)
+            (year, month as i8 - 1)
         }
     } else if month == 12 {
         (year + 1, 1)
     } else {
-        (year, month as u32 + 1)
+        (year, month as i8 + 1)
     };
-    NaiveDate::from_ymd_opt(year, month, day).expect("网格单元格日恒为合法日期")
+    Date::new(year as i16, month, day as i8).expect("网格单元格日恒为合法日期")
 }
 
 /// 日历图例项：圆点 + 说明文字，注解两种圆点状态的含义。
@@ -388,7 +388,7 @@ impl TodosPage {
             ("todos-calendar", self.calendar.entity_id()),
             &self.calendar,
         )
-        .first_day_of_week(Weekday::Mon)
+        .first_day_of_week(Weekday::Monday)
         .label(move |kind: CalendarItemKind, value: i32| -> SharedString {
             match kind {
                 CalendarItemKind::Weekday => time::calendar_weekday_label(value).into(),
@@ -680,10 +680,10 @@ impl Render for TodosPage {
 #[cfg(test)]
 mod tests {
     use super::visible_date;
-    use chrono::NaiveDate;
+    use jiff::civil::Date;
 
-    fn date(y: i32, m: u32, d: u32) -> NaiveDate {
-        NaiveDate::from_ymd_opt(y, m, d).unwrap()
+    fn date(y: i16, m: i8, d: i8) -> Date {
+        Date::new(y, m, d).unwrap()
     }
 
     /// 邻月单元格按日号区间辨别方向：前导日归上月尾、尾随日归次月头，跨年正确。

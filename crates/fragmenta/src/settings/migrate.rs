@@ -195,7 +195,7 @@ mod tests {
         let old_dir = root.join("data");
         std::fs::create_dir_all(old_dir.join("imgs")).unwrap();
         let db = Arc::new(Db::open(&old_dir.join("fragmenta.db")).unwrap());
-        let now = chrono::Local::now();
+        let now = jiff::Timestamp::now();
         let mut note = Note {
             id: 0,
             title: "已落库笔记".into(),
@@ -208,7 +208,7 @@ mod tests {
         let mut todo = Todo {
             id: 0,
             content: "迁移前待办".into(),
-            date: chrono::NaiveDate::from_ymd_opt(2026, 10, 23).unwrap(),
+            date: jiff::civil::Date::new(2026, 10, 23).unwrap(),
             interval: None,
             done: false,
             created_at: now,
@@ -299,8 +299,8 @@ mod tests {
         let todos = Db::open(&new_dir.join("fragmenta.db"))
             .unwrap()
             .todos_between(
-                chrono::NaiveDate::from_ymd_opt(2026, 10, 23).unwrap(),
-                chrono::NaiveDate::from_ymd_opt(2026, 10, 23).unwrap(),
+                jiff::civil::Date::new(2026, 10, 23).unwrap(),
+                jiff::civil::Date::new(2026, 10, 23).unwrap(),
             )
             .unwrap();
         assert_eq!(todos.len(), 1);

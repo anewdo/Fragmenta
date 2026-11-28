@@ -5,13 +5,16 @@
 
 mod common;
 
-use chrono::{Local, NaiveDate};
 use common::{TempDir, raw_conn};
 use fragmenta_core::db::{Db, DbError};
 use fragmenta_core::model::Todo;
+use jiff::{
+    Timestamp,
+    civil::{Date, Time},
+};
 
-fn date(y: i32, m: u32, d: u32) -> NaiveDate {
-    NaiveDate::from_ymd_opt(y, m, d).unwrap()
+fn date(y: i16, m: i8, d: i8) -> Date {
+    Date::new(y, m, d).unwrap()
 }
 
 fn user_version(path: &std::path::Path) -> i64 {
@@ -32,12 +35,12 @@ fn fresh_db_builds_v1_and_reopens() {
         content: "上午会".into(),
         date: date(2026, 10, 11),
         interval: Some((
-            chrono::NaiveTime::from_hms_opt(9, 0, 0).unwrap(),
-            chrono::NaiveTime::from_hms_opt(10, 0, 0).unwrap(),
+            Time::new(9, 0, 0, 0).unwrap(),
+            Time::new(10, 0, 0, 0).unwrap(),
         )),
         done: false,
-        created_at: Local::now(),
-        updated_at: Local::now(),
+        created_at: Timestamp::now(),
+        updated_at: Timestamp::now(),
     };
     db.upsert_todo(&mut todo).unwrap();
     assert_eq!(user_version(&db_path), 1);
@@ -53,8 +56,8 @@ fn fresh_db_builds_v1_and_reopens() {
     assert_eq!(
         todos[0].interval,
         Some((
-            chrono::NaiveTime::from_hms_opt(9, 0, 0).unwrap(),
-            chrono::NaiveTime::from_hms_opt(10, 0, 0).unwrap(),
+            Time::new(9, 0, 0, 0).unwrap(),
+            Time::new(10, 0, 0, 0).unwrap(),
         ))
     );
 }

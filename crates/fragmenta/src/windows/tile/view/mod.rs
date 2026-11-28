@@ -9,11 +9,11 @@ mod tests;
 
 use std::time::Duration;
 
-use chrono::{Local, NaiveDate, TimeZone};
 use fragmenta_core::model::{Note, NoteFilter, Todo};
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use jiff::{ZonedDateTime, civil::Date};
 
 use crate::editor::ImageStore;
 use crate::editor::SourceText;
@@ -77,7 +77,7 @@ pub(super) struct TileView {
     query_input: Entity<InputState>,
     note_list: Result<Vec<Note>, String>,
     todo_list: Result<Vec<Todo>, String>,
-    todo_date: NaiveDate,
+    todo_date: Date,
     /// toast 浮层渲染载体：App 级共享实体，仅渲染本窗口触发的条目。
     toast: Entity<ToastState>,
     midnight_task: Option<Task<()>>,
@@ -111,7 +111,7 @@ impl TileView {
         );
         let title = cx.new(|cx| InputState::new(window, cx).placeholder("标题"));
         let query_input = cx.new(|cx| InputState::new(window, cx).placeholder("搜索标题或内容…"));
-        let todo_form = TodoForm::create(Local::now().date_naive(), window, cx);
+        let todo_form = TodoForm::create(ZonedDateTime::now().date(), window, cx);
 
         let title_sub = cx.subscribe(&title, |this, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
@@ -208,7 +208,7 @@ impl TileView {
             query_input,
             note_list: Ok(Vec::new()),
             todo_list: Ok(Vec::new()),
-            todo_date: Local::now().date_naive(),
+            todo_date: ZonedDateTime::now().date(),
             toast,
             midnight_task: None,
             topmost: true, // PopUp 默认携带 WS_EX_TOPMOST（spike ④ 验证）
@@ -439,7 +439,7 @@ impl TileView {
     }
 
     fn refresh_todos(&mut self, cx: &mut Context<Self>) {
-        self.todo_date = Local::now().date_naive();
+        self.todo_date = ZonedDateTime::now().date();
         // 表单归属日期对齐"今天"（磁贴跨零点仍打开时经午夜任务触达此处）
         let date = self.todo_date;
         self.todo_form.update(cx, |form, _| form.set_date(date));
@@ -454,19 +454,16 @@ impl TileView {
 
     fn schedule_midnight_refresh(&mut self, cx: &mut Context<Self>) {
         self.midnight_task = None;
-        let now = Local::now();
-        let Some(tomorrow) = now.date_naive().succ_opt() else {
+        let now = ZonedDateTime::now();
+        let Ok(tomorrow) = now.date().tomorrow() else {
             return;
         };
-        let Some(midnight) = tomorrow.and_hms_opt(0, 0, 0) else {
-            return;
-        };
-        let Some(next) = Local.from_local_datetime(&midnight).earliest() else {
+        let Ok(next) = tomorrow.to_zoned_datetime(now.time_zone().clone()) else {
             return;
         };
         let delay = next
-            .signed_duration_since(now)
-            .to_std()
+            .duration_since(&now)
+            .try_into()
             .unwrap_or(Duration::ZERO);
         self.midnight_task = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(delay).await;

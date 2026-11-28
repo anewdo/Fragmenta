@@ -189,7 +189,7 @@ mod tests {
             host.entity_id()
         );
         // 返回后失败内容仍可再次保存。
-        let now = chrono::Local::now();
+        let now = jiff::Timestamp::now();
         let mut note = fragmenta_core::model::Note {
             id: 0,
             title: "旧标题".into(),

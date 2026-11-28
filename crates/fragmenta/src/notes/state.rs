@@ -54,7 +54,7 @@ impl NoteDraft {
     /// 转为待写入的 `Note`：`Draft` 无 id（插入路径），`Note(id)` 走更新路径；
     /// 时间戳为占位值，以 `upsert_note` 回填的库中数据为准。
     fn to_note(&self) -> Note {
-        let now = chrono::Local::now();
+        let now = jiff::Timestamp::now();
         Note {
             id: match &self.key {
                 NoteKey::Note(id) => *id,
@@ -152,7 +152,7 @@ impl NotesState {
     /// 走库直接插入而非防抖草稿：新卡片需要立刻出现在列表里供选中，
     /// 编辑器随后以 `Note(id)` 身份接管内容。
     pub fn create_note(&mut self, cx: &mut Context<Self>) -> DbResult<i64> {
-        let now = chrono::Local::now();
+        let now = jiff::Timestamp::now();
         let mut note = Note {
             id: 0,
             title: String::new(),

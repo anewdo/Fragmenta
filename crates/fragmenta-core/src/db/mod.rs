@@ -12,7 +12,7 @@ use std::path::Path;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use chrono::{DateTime, Local, NaiveDate};
+use jiff::{Timestamp, ZonedDateTime, civil::Date};
 use rusqlite::{Connection, params};
 
 use crate::model::DayActivity;
@@ -101,7 +101,7 @@ impl Db {
     ///
     /// 笔记按 created_at 归日、待办按 date 归日；仅返回有活动的日子，
     /// 无活动日不产生条目（日历渲染以缺失 = 无指示）。
-    pub fn activity_by_day(&self, from: NaiveDate, to: NaiveDate) -> Result<Vec<DayActivity>> {
+    pub fn activity_by_day(&self, from: Date, to: Date) -> Result<Vec<DayActivity>> {
         let conn = self.conn.lock().unwrap();
         let mut stmt = conn.prepare(
             "SELECT date, SUM(n), SUM(t) FROM (
@@ -192,19 +192,25 @@ impl Db {
     }
 }
 
-/// 解析库中 RFC3339 本地时间。
-pub(super) fn parse_timestamp(s: &str) -> Result<DateTime<Local>> {
-    DateTime::parse_from_rfc3339(s)
-        .map(|dt| dt.with_timezone(&Local))
+/// 解析库中 RFC3339 时间戳。
+pub(super) fn parse_timestamp(s: &str) -> Result<Timestamp> {
+    s.parse()
         .map_err(|_| DbError::CorruptTimestamp(s.to_string()))
 }
 
 /// 解析库中 YYYY-MM-DD 日期。
-pub(super) fn parse_date(s: &str) -> Result<NaiveDate> {
-    NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|_| DbError::CorruptDate(s.to_string()))
+pub(super) fn parse_date(s: &str) -> Result<Date> {
+    s.parse().map_err(|_| DbError::CorruptDate(s.to_string()))
 }
 
-/// NaiveDate → 库中文本格式 YYYY-MM-DD。
-pub(super) fn date_str(d: NaiveDate) -> String {
-    d.format("%Y-%m-%d").to_string()
+/// Date → 库中文本格式 YYYY-MM-DD。
+pub(super) fn date_str(d: Date) -> String {
+    d.to_string()
+}
+
+/// 以本地偏移 RFC3339 写入，保留笔记按本地日期聚合的存储约定。
+pub(super) fn timestamp_str(now: &ZonedDateTime) -> String {
+    now.timestamp()
+        .display_with_offset(now.offset())
+        .to_string()
 }

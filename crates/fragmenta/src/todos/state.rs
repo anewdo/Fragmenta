@@ -2,9 +2,12 @@
 
 use std::sync::Arc;
 
-use chrono::{Local, NaiveDate, NaiveTime};
 use fragmenta_core::db::{Db, Result as DbResult};
 use fragmenta_core::model::Todo;
+use jiff::{
+    Timestamp,
+    civil::{Date, Time},
+};
 
 use gpui_kit::{Context, Entity, EventEmitter, Global};
 
@@ -35,11 +38,11 @@ impl TodosState {
     pub fn add(
         &mut self,
         content: &str,
-        date: NaiveDate,
-        interval: Option<(NaiveTime, NaiveTime)>,
+        date: Date,
+        interval: Option<(Time, Time)>,
         cx: &mut Context<Self>,
     ) -> DbResult<Todo> {
-        let now = Local::now();
+        let now = Timestamp::now();
         let mut todo = Todo {
             id: 0,
             content: content.to_string(),
@@ -87,7 +90,7 @@ impl TodosState {
     }
 
     /// read-through 直查闭区间 [from, to]（D5：本地 SQLite 亚毫秒查询，无缓存）。
-    pub fn todos_between(&self, from: NaiveDate, to: NaiveDate) -> DbResult<Vec<Todo>> {
+    pub fn todos_between(&self, from: Date, to: Date) -> DbResult<Vec<Todo>> {
         self.db.todos_between(from, to)
     }
 }

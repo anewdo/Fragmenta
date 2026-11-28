@@ -1,6 +1,6 @@
 //! 笔记模型。
 
-use chrono::{DateTime, Local};
+use jiff::Timestamp;
 
 /// 摘要截断长度（字符数）。
 const SUMMARY_MAX_CHARS: usize = 50;
@@ -14,8 +14,8 @@ pub struct Note {
     pub content: String,
     /// 标签列表。
     pub tags: Vec<String>,
-    pub created_at: DateTime<Local>,
-    pub updated_at: DateTime<Local>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
 }
 
 impl Note {

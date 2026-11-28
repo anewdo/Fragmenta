@@ -1,9 +1,12 @@
 //! 待办数据访问（架构 §5.2）：upsert / delete / 闭区间查询。
 
-use chrono::{Local, NaiveDate, NaiveTime, Timelike};
+use jiff::{
+    ZonedDateTime,
+    civil::{Date, Time},
+};
 use rusqlite::{Connection, params};
 
-use super::{Db, DbError, Result, date_str, parse_date, parse_timestamp};
+use super::{Db, DbError, Result, date_str, parse_date, parse_timestamp, timestamp_str};
 use crate::model::Todo;
 
 impl Db {
@@ -13,7 +16,7 @@ impl Db {
     /// 回填 id 与 created_at / updated_at（以库中数据为准）；更新不覆盖 created_at。
     pub fn upsert_todo(&self, todo: &mut Todo) -> Result<()> {
         let conn = self.conn.lock().unwrap();
-        let now = Local::now().to_rfc3339();
+        let now = timestamp_str(&ZonedDateTime::now());
         let done = todo.done as i64;
         // 区间两列同进同出：tuple 类型保证同 NULL 或同非 NULL
         let (start_min, end_min) = match todo.interval {
@@ -60,7 +63,7 @@ impl Db {
     ///
     /// 排序：date 升序 → start_min 升序（SQLite NULL 排最前，全天置顶天然成立）
     /// → id 升序；done 不参与排序（完成态保持原位置）。
-    pub fn todos_between(&self, from: NaiveDate, to: NaiveDate) -> Result<Vec<Todo>> {
+    pub fn todos_between(&self, from: Date, to: Date) -> Result<Vec<Todo>> {
         let conn = self.conn.lock().unwrap();
         let mut stmt = conn.prepare(
             "SELECT id, content, date, start_min, end_min, done, created_at, updated_at
@@ -103,7 +106,7 @@ fn read_interval(
     id: i64,
     start_min: Option<i64>,
     end_min: Option<i64>,
-) -> Result<Option<(NaiveTime, NaiveTime)>> {
+) -> Result<Option<(Time, Time)>> {
     match (start_min, end_min) {
         (None, None) => Ok(None),
         (Some(start), Some(end)) => match (min_to_time(start), min_to_time(end)) {
@@ -114,14 +117,17 @@ fn read_interval(
     }
 }
 
-/// NaiveTime → 自午夜分钟数（TimeField 为分钟精度，秒恒为 0）。
-fn time_to_min(t: NaiveTime) -> i64 {
+/// Time → 自午夜分钟数（TimeField 为分钟精度，秒恒为 0）。
+fn time_to_min(t: Time) -> i64 {
     t.hour() as i64 * 60 + t.minute() as i64
 }
 
-/// 自午夜分钟数 → NaiveTime；越界（负数 / ≥ 1440）返回 None。
-fn min_to_time(min: i64) -> Option<NaiveTime> {
-    NaiveTime::from_num_seconds_from_midnight_opt((min * 60) as u32, 0)
+/// 自午夜分钟数 → Time；越界（负数 / ≥ 1440）返回 None。
+fn min_to_time(min: i64) -> Option<Time> {
+    if !(0..1440).contains(&min) {
+        return None;
+    }
+    Some(Time::new((min / 60) as i8, (min % 60) as i8, 0, 0).expect("分钟范围已校验，时间合法"))
 }
 
 /// 从库中回填待办时间戳（与笔记 upsert 同构）。

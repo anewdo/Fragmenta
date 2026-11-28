@@ -4,17 +4,17 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use chrono::{NaiveDate, NaiveTime};
 use fragmenta::todos::{TodosEvent, TodosState};
 use fragmenta_core::db::Db;
 use gpui_kit::{AppContext as _, Entity, TestAppContext};
+use jiff::civil::{Date, Time};
 
-fn date(y: i32, m: u32, d: u32) -> NaiveDate {
-    NaiveDate::from_ymd_opt(y, m, d).unwrap()
+fn date(y: i16, m: i8, d: i8) -> Date {
+    Date::new(y, m, d).unwrap()
 }
 
-fn time(h: u32, m: u32) -> NaiveTime {
-    NaiveTime::from_hms_opt(h, m, 0).unwrap()
+fn time(h: i8, m: i8) -> Time {
+    Time::new(h, m, 0, 0).unwrap()
 }
 
 /// 订阅 store 事件并收集为序列。

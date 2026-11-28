@@ -1,6 +1,6 @@
 //! 筛选条件与聚合结果类型。
 
-use chrono::NaiveDate;
+use jiff::civil::Date;
 
 /// 笔记列表排序方式。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -28,7 +28,7 @@ pub struct NoteFilter {
 /// 首页日历聚合：某日的笔记与待办数量。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DayActivity {
-    pub date: NaiveDate,
+    pub date: Date,
     pub note_count: i64,
     pub todo_count: i64,
 }

@@ -2,10 +2,10 @@
 
 mod common;
 
-use chrono::Local;
 use common::{TempDir, raw_conn};
 use fragmenta_core::db::Db;
 use fragmenta_core::model::{Note, NoteFilter, NoteSort};
+use jiff::Timestamp;
 
 fn note(title: &str) -> Note {
     note_with(title, "")
@@ -17,8 +17,8 @@ fn note_with(title: &str, content: &str) -> Note {
         title: title.to_string(),
         content: content.to_string(),
         tags: Vec::new(),
-        created_at: Local::now(),
-        updated_at: Local::now(),
+        created_at: Timestamp::now(),
+        updated_at: Timestamp::now(),
     }
 }
 

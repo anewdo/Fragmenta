@@ -123,7 +123,7 @@ flowchart TB
 
 ### 5.1 core::model
 
-纯数据类型与派生逻辑：`Note`、`Todo`、`NoteFilter`、`DayActivity`；`Note::summary()`（回车替换为空格，显示层按容器宽度省略）、标签规范化（去空白、去重）。零副作用，单测友好。
+纯数据类型与派生逻辑：`Note`、`Todo`、`NoteFilter`、`DayActivity`；`Note::summary()`（回车替换为空格，显示层按容器宽度省略）、标签规范化（去空白、去重）。时间戳使用 `jiff::Timestamp`，日期与时间区间使用 `jiff::civil::{Date, Time}`。零副作用，单测友好。
 
 ### 5.2 core::db
 
@@ -144,9 +144,9 @@ impl Db {
     // 待办
     pub fn upsert_todo(&self, todo: &mut Todo) -> Result<()>;
     pub fn delete_todo(&self, id: i64) -> Result<()>;
-    pub fn todos_between(&self, from: NaiveDate, to: NaiveDate) -> Result<Vec<Todo>>;
+    pub fn todos_between(&self, from: jiff::civil::Date, to: jiff::civil::Date) -> Result<Vec<Todo>>;
     // 首页日历聚合（一次查询返回每日 note_count / todo_count）
-    pub fn activity_by_day(&self, from: NaiveDate, to: NaiveDate) -> Result<Vec<DayActivity>>;
+    pub fn activity_by_day(&self, from: jiff::civil::Date, to: jiff::civil::Date) -> Result<Vec<DayActivity>>;
     // 标签
     pub fn tags(&self) -> Result<Vec<String>>;
     pub fn set_note_tags(&self, note_id: i64, tags: &[String]) -> Result<()>;

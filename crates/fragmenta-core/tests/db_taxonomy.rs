@@ -11,7 +11,7 @@ use fragmenta_core::db::{Db, DbError};
 use fragmenta_core::model::{Note, NoteFilter};
 
 fn upsert(db: &Db, title: &str) -> i64 {
-    let now = chrono::Local::now();
+    let now = jiff::Timestamp::now();
     let mut note = Note {
         id: 0,
         title: title.into(),

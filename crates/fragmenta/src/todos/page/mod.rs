@@ -10,7 +10,10 @@ pub(crate) use view::form_fields;
 
 use std::collections::HashMap;
 
-use chrono::{Days, Local, NaiveDate, NaiveTime};
+use jiff::{
+    Span, ZonedDateTime,
+    civil::{Date as CivilDate, Time},
+};
 
 use fragmenta_core::model::Todo;
 
@@ -44,7 +47,7 @@ pub(crate) struct TodoForm {
     editing: Option<Todo>,
     /// 归属日期：打开时锁定的日历选中日（表单内无日期字段，改归属日期的
     /// 产品路径 = 点日历对应日重新新增）。
-    date: NaiveDate,
+    date: CivilDate,
     /// 内容输入。
     content: Entity<InputState>,
     /// 是否指定时间区间（Checkbox 承载；TimeField 无空值状态）。
@@ -55,18 +58,18 @@ pub(crate) struct TodoForm {
 }
 
 /// 新建表单的默认区间（TimeField 默认 00:00 会导致 end ≤ start，给出合法初值）。
-fn default_interval() -> (NaiveTime, NaiveTime) {
+fn default_interval() -> (Time, Time) {
     (
-        NaiveTime::from_hms_opt(9, 0, 0).expect("09:00 合法"),
-        NaiveTime::from_hms_opt(10, 0, 0).expect("10:00 合法"),
+        Time::new(9, 0, 0, 0).expect("09:00 合法"),
+        Time::new(10, 0, 0, 0).expect("10:00 合法"),
     )
 }
 
 /// 表单校验后的待办草稿：内容 + 归属日期 + 可选区间。
 pub(crate) struct TodoDraft {
     pub(crate) content: String,
-    pub(crate) date: NaiveDate,
-    pub(crate) interval: Option<(NaiveTime, NaiveTime)>,
+    pub(crate) date: CivilDate,
+    pub(crate) interval: Option<(Time, Time)>,
 }
 
 /// 表单校验错误：内容为空 / 区间不合法（end ≤ start）。
@@ -78,7 +81,7 @@ pub(crate) enum TodoFormError {
 impl TodoForm {
     /// 以指定归属日期构建空白新建表单（磁贴内联表单用；主窗口弹窗表单
     /// 每次 `open_form` 重建，不经此入口）。
-    pub(crate) fn create(date: NaiveDate, window: &mut Window, cx: &mut App) -> Entity<Self> {
+    pub(crate) fn create(date: CivilDate, window: &mut Window, cx: &mut App) -> Entity<Self> {
         let content = cx.new(|cx| InputState::new(window, cx).placeholder("待办内容"));
         let (start_init, end_init) = default_interval();
         let start = cx.new(|cx| {
@@ -142,7 +145,7 @@ impl TodoForm {
     }
 
     /// 同步归属日期（磁贴跨零点刷新后对齐"今天"）。
-    pub(crate) fn set_date(&mut self, date: NaiveDate) {
+    pub(crate) fn set_date(&mut self, date: CivilDate) {
         self.date = date;
     }
 
@@ -161,11 +164,11 @@ pub(crate) struct TodosPage {
     /// 左侧日历状态（初始选中今日）。
     calendar: Entity<CalendarState>,
     /// 当前选中日（清单归属日期）。
-    selected: NaiveDate,
+    selected: CivilDate,
     /// 选中日清单快照：查询失败时存错误信息（错误占位 + 重试）。
     list: Result<Vec<Todo>, String>,
     /// 可见日历网格内有待办的日子及其圆点状态（单元格右上角圆点）。
-    marked: HashMap<NaiveDate, DayMark>,
+    marked: HashMap<CivilDate, DayMark>,
     /// `marked` 对应的可见月；base 每帧 notify，翻月才重拉。
     marked_month: (i32, u8),
     _calendar_sub: Subscription,
@@ -178,7 +181,7 @@ pub(crate) struct TodosPage {
 impl TodosPage {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let todos = cx.global::<TodosStore>().0.clone();
-        let today = Local::now().date_naive();
+        let today = ZonedDateTime::now().date();
         let calendar = cx.new(|cx| {
             let mut state = CalendarState::new(window, cx);
             state.set_date(today, window, cx);
@@ -252,19 +255,19 @@ impl TodosPage {
             let state = self.calendar.read(cx);
             (state.current_year(), state.current_month())
         };
-        let first = NaiveDate::from_ymd_opt(year, month as u32, 1).expect("当前月首日合法");
+        let first = CivilDate::new(year as i16, month as i8, 1).expect("当前月首日合法");
         let last = if month == 12 {
-            NaiveDate::from_ymd_opt(year + 1, 1, 1)
+            CivilDate::new(year as i16 + 1, 1, 1)
         } else {
-            NaiveDate::from_ymd_opt(year, month as u32 + 1, 1)
+            CivilDate::new(year as i16, month as i8 + 1, 1)
         }
-        .and_then(|next| next.pred_opt())
+        .and_then(|next| next.yesterday())
         .expect("次月首日前一日合法");
         let from = first
-            .checked_sub_days(Days::new(7))
+            .checked_sub(Span::new().days(7))
             .expect("前一周在支持范围内");
         let to = last
-            .checked_add_days(Days::new(7))
+            .checked_add(Span::new().days(7))
             .expect("后一周在支持范围内");
         let mut marked = HashMap::new();
         if let Ok(todos) = self.todos.read(cx).todos_between(from, to) {
@@ -282,7 +285,7 @@ impl TodosPage {
 
     /// 「今天」：日历跳回当月并选中今日，清单联动。
     fn go_today(&mut self, cx: &mut Context<Self>) {
-        let today = Local::now().date_naive();
+        let today = ZonedDateTime::now().date();
         self.calendar.update(cx, |state, cx| {
             if state.apply_date(Date::Single(Some(today))) {
                 cx.notify();
