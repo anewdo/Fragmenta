@@ -211,7 +211,7 @@ impl TileView {
             todo_date: ZonedDateTime::now().date(),
             toast,
             midnight_task: None,
-            topmost: true, // PopUp 默认携带 WS_EX_TOPMOST（spike ④ 验证）
+            topmost: true, // PopUp 默认携带 WS_EX_TOPMOST
             status: SaveIndicator::Untouched,
             word_count: 0,
             region: None,
@@ -227,7 +227,7 @@ impl TileView {
         }
     }
 
-    /// 提交防抖保存：每次变更以全量内容重建该 key 的计时（ADR-0001）。
+    /// 提交防抖保存：每次变更以全量内容重建该 key 的计时。
     ///
     /// 空草稿（未晋升）无保存价值：取消旧槽并回到未触碰态，免于落出空笔记
     /// 或过期内容；已晋升为 `Note(id)` 的笔记允许存空（"已落库不删"）。
@@ -262,7 +262,7 @@ impl TileView {
         cx.notify();
     }
 
-    /// 草稿晋升：记录笔记 id 并把防抖槽身份切换为 `Note(id)`（§5.6 id 回填闭环）。
+    /// 草稿晋升：记录笔记 id 并把防抖槽身份切换为 `Note(id)`。
     ///
     /// 落库完成的消息派发若与输入交错，旧 `Draft` 槽可能已带过期内容重建计时，
     /// 到期会以 Draft 身份插入重复笔记；晋升时 cancel 旧槽并按当前全量内容

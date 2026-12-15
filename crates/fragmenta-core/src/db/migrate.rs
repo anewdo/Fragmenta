@@ -1,4 +1,4 @@
-//! Schema 迁移：`PRAGMA user_version` 驱动，建库在单事务内原子完成（架构 §6）。
+//! Schema 迁移：`PRAGMA user_version` 驱动，建库在单事务内原子完成。
 
 use super::{DbError, Result};
 use rusqlite::Connection;

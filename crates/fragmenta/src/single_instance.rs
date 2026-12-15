@@ -1,5 +1,3 @@
-//! 单实例守护（Windows）
-
 #[cfg(windows)]
 mod imp {
     use gpui_kit::App;

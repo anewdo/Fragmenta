@@ -1,4 +1,4 @@
-//! 页面骨架：布局档位、内容栏、区块标题与设置卡片（ADR-0007）。
+//! 页面骨架：布局档位、内容栏、区块标题与设置卡片。
 
 use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{Theme, v_flex};

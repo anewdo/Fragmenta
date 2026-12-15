@@ -9,7 +9,7 @@ pub use source::SourceText;
 use fragmenta_core::media::Images;
 use gpui_kit::Global;
 
-/// 图片图库（D6 修订：`imgs/` 平铺于 `data_dir` 内，随迁移整体走）。
+/// 图片图库：`imgs/` 平铺于 `data_dir` 内，随数据目录整体迁移。
 pub(crate) struct ImageStore(pub(crate) Images);
 
 impl Global for ImageStore {}

@@ -1,4 +1,4 @@
-//! 待办数据访问（架构 §5.2）：upsert / delete / 闭区间查询。
+//! 待办数据访问：upsert / delete / 闭区间查询。
 
 use jiff::{
     ZonedDateTime,

@@ -25,10 +25,10 @@
   - 右栏：Markdown 编辑器（Source / Preview / Split 三模式，切换组独占编辑器顶部一行），支持图片
 - **待办**：左侧月历选日（初始选中今日）+ 右侧选中日清单；标题行提供「今天」跳回与「新建」；新建 / 编辑共用 Dialog 表单（内容必填，可选「指定时间区间」，`end <= start` 拒绝、不支持跨天）；圆形 check 勾选完成（完成后内容与区间均加删除线）；hover 出编辑 / 删除按钮（删除无确认）；选中日无待办时空态提示
 - **设置**（四组）：
-  - 外观：主题（Light / Dark / 文艺绿 / 陶瓷 / Auto，ADR-0009）、字号三档
+  - 外观：主题（Light / Dark / 文艺绿 / 陶瓷 / Auto）、字号三档
   - 快捷键：磁贴呼出热键（捕获式录入；冲突红字不落库；不允许清空）
   - 数据：数据目录与迁移、导出 md
-  - 系统：开机自启动（默认关）、关闭主窗口时直接退出（默认关，默认托盘驻留）、显式退出按钮（spike ⑤ 定案：`QuitMode::Explicit` 全窗口关闭进程驻留，退出前置 `flush_all` 后 `cx.quit()`）
+  - 系统：开机自启动（默认关）、关闭主窗口时直接退出（默认关，默认托盘驻留）、显式退出按钮（`QuitMode::Explicit` 全窗口关闭进程驻留，退出前置 `flush_all` 后 `cx.quit()`）
 
 ### 常驻与托盘
 
@@ -38,7 +38,7 @@
 
 - **笔记**：来源为磁贴与主界面两处
 - **待办**：仅来源于主界面"待办"页
-- SQLite 与图片图库平铺于 `data_dir`（默认 exe 旁 `data/`，内含 `fragmenta.db` 与 `imgs/`），整体随迁移；`settings.json` 固定 exe 旁，是定位 `data_dir` 的唯一线索（ADR-0004）
+- SQLite 与图片图库平铺于 `data_dir`（默认 exe 旁 `data/`，内含 `fragmenta.db` 与 `imgs/`），整体随迁移；`settings.json` 固定 exe 旁，是定位 `data_dir` 的唯一线索
 
 ## 2. 总体分层
 
@@ -112,9 +112,9 @@ flowchart TB
 - **D1 双 crate workspace**：`fragmenta-core`（纯逻辑）+ `fragmenta`（bin）。分层由编译器强制；core 可用纯 `cargo test` 覆盖。
 - **D2 core 无全局静态**：验证期的 `static DB: OnceLock<Mutex<Connection>>` 模式废弃。`Db::open(path)` 构造注入，state 层持有 `Arc<Db>`；测试用 `Db::open_in_memory()`。
 - **D3 共享数据模块 = App 级 Entity**：`NotesState` / `TodosState` / `SettingsState` 启动时创建一次，主窗口与全部磁贴持有同一 handle。gpui Entity 是应用级的，磁贴保存后事件广播，主窗口列表与日历自动刷新。
-- **D4 写路径防抖收在 store 内部**：防抖定时、落库、事件广播都在 `save()` 实现里；磁贴与主界面编辑器共用同一份防抖实现，按笔记身份独立计时（`HashMap<NoteKey, PendingWrite>`，见 ADR-0001）；调用方接口保持一个方法。
+- **D4 写路径防抖收在 store 内部**：防抖定时、落库、事件广播都在 `save()` 实现里；磁贴与主界面编辑器共用同一份防抖实现，按笔记身份独立计时（`HashMap<NoteKey, PendingWrite>`）；调用方接口保持一个方法。
 - **D5 读路径 read-through 无缓存**：本地 SQLite 亚毫秒查询，`Changed` 事件触发页面重拉，省去缓存一致性维护。
-- **D6 两个存储位置各司其职**：`settings.json` 固定在 exe 旁，是启动时定位 `data_dir` 的唯一线索（便携锚点，ADR-0004，禁止注册表 / %APPDATA% 存线索）；`data_dir`（默认 exe 旁 `data/`）存数据库与图片图库——`fragmenta.db` 与 `imgs/` 平铺于其内、整体随迁移（ADR-0006）。
+- **D6 两个存储位置各司其职**：`settings.json` 固定在 exe 旁，是启动时定位 `data_dir` 的唯一线索（便携锚点，不用注册表 / %APPDATA% 存线索）；`data_dir`（默认 exe 旁 `data/`）存数据库与图片图库——`fragmenta.db` 与 `imgs/` 平铺于其内、整体随迁移。
 - **D7 主窗口单例 / 磁贴多开**：`windows::main::open` 幂等（已开则激活既有窗口）；`windows::tile::open_new` 每次新窗口。
 - **D8 副作用集中**：设置变更的持久化、主题/字号应用、热键重注册集中在 `SettingsState::apply` 系列；主题/字号应用后经 `App::refresh_windows()` 广播至全部存活窗口（磁贴即时换肤）；热键事件路由集中在 `HotkeyController`。
 - **D9 无 repository trait**：单 SQLite 实现，in-memory 连接即测试替身，不引入假设性抽象层。
@@ -157,7 +157,7 @@ impl Db {
 
 ```rust
 pub struct Settings {
-    pub theme: ThemeMode,        // Light | Dark | LiteraryGreen | Ceramic | Auto（ADR-0009）
+    pub theme: ThemeMode,        // Light | Dark | LiteraryGreen | Ceramic | Auto
     pub editor_font_px: f32,     // 编辑器与主窗口列表正文字号（默认 16，12..=24）
     pub tile_font_px: f32,       // 磁贴小窗标题 / 正文字号（默认 16，12..=24）
     pub data_dir: PathBuf,       // 默认 {exe_dir}/data；内部平铺 fragmenta.db 与 imgs/
@@ -172,7 +172,7 @@ impl Settings {
 }
 ```
 
-`Auto` 根据 Windows 的 `observe_window_appearance` 回调在应用的 Light / Dark JSON 主题之间切换；文艺绿与陶瓷为浅色系主题，选中后固定以浅色模式生效。主题定义统一归 `themes/*.json`，加载与应用集中于 `ui/theme.rs`，由 `SettingsState` 按主题选择调用。JSON 在编译期嵌入 EXE，开发构建额外监听源码主题目录；设置页预览读取同一份定义（ADR-0009）。
+`Auto` 根据 Windows 的 `observe_window_appearance` 回调在应用的 Light / Dark JSON 主题之间切换；文艺绿与陶瓷为浅色系主题，选中后固定以浅色模式生效。主题定义统一归 `themes/*.json`，加载与应用集中于 `ui/theme.rs`，由 `SettingsState` 按主题选择调用。JSON 在编译期嵌入 EXE，开发构建额外监听源码主题目录；设置页预览读取同一份定义。
 
 ### 5.4 core::media
 
@@ -256,11 +256,11 @@ impl SettingsState {
 }
 ```
 
-**Auto 主题桥接**：`observe_window_appearance` 回调 → 依外观 `Theme::global_mut` 切换 light/dark → `Theme::sync_base` + `App::refresh_windows()`。kit 主题不自动跟随系统外观，桥接逻辑收敛于 `SettingsState`（D8）。Auto 与色系主题互斥（枚举单选，ADR-0005）。
+**Auto 主题桥接**：`observe_window_appearance` 回调 → 依外观 `Theme::global_mut` 切换 light/dark → `Theme::sync_base` + `App::refresh_windows()`。kit 主题不自动跟随系统外观，桥接逻辑收敛于 `SettingsState`（D8）。Auto 与色系主题互斥（枚举单选）。
 
 `SettingsState::attach_appearance_bridge` 校准当前外观并返回 `Subscription`，由 `MainShell` / `TileView` 各自持有；窗口视图释放时取消监听，设置 store 不累计保存订阅。
 
-**数据迁移流程**（`set_data_dir` 内编排；一致性走 SQLite backup API，禁止文件系统裸拷，见 ADR-0002；布局与旧档处置见 ADR-0004 / ADR-0006）：前置 `flush_all` → 校验新路径可写 → 在新路径建立全新连接、由旧连接 `backup_to` 在线备份 → `Db::open(新路径)` 试开 → `imgs/` 图库文件随迁拷贝 → 各 store 与 `ImageStore` 原子替换 `Arc<Db>` / 图库根 → `settings.save` → 广播 `Changed`。磁贴窗口持有 store handle，自动使用新连接；旧目录改名留存为 `.bak`，不自动删除，用户确认后自行清理。
+**数据迁移流程**（`set_data_dir` 内编排；一致性走 SQLite backup API，不走文件系统裸拷）：前置 `flush_all` → 校验新路径可写 → 在新路径建立全新连接、由旧连接 `backup_to` 在线备份 → `Db::open(新路径)` 试开 → `imgs/` 图库文件随迁拷贝 → 各 store 与 `ImageStore` 原子替换 `Arc<Db>` / 图库根 → `settings.save` → 广播 `Changed`。磁贴窗口持有 store handle，自动使用新连接；旧目录改名留存为 `.bak`，不自动删除，用户确认后自行清理。
 
 ### 5.7 hotkey
 
@@ -292,8 +292,8 @@ impl HotkeyController {
 
 - **共享源文本输入组件**——`TextareaState` 封装 + 图片粘贴钩子 + 字数统计回调 + 光标处插入 md 引用（见 §8）。磁贴正文区与编辑器 Source 模式共同消费，图片粘贴钩子全应用仅此一份
 - **笔记编辑器组装**：模式枚举 `Source | Preview | Split`——Source = 源文本输入组件，Preview = `base::markdown(...).plugin(图片路径插件).scrollable(true)`，Split 左右双栏
-- 图片粘贴机制（spike ① 验证，2026-11-05 于 kit 0.9.0 复核）：kit 提供 `Textarea::on_paste` 官方拦截点（`capture_action(Paste)` + `stop_propagation`），handler 签名 `Fn(&ClipboardItem, &mut Window, &mut App) -> bool`，返回 `true` 消费本次粘贴；图与文本并存时图片优先；图片经 `Image::from_bytes` 取字节 → `Images::import` → `TextareaState::insert` 光标处插入引用。handler 内实体更新必须经 `Entity::update` + handler 持有的 `&mut Window`——`WeakEntity::update_in` 走 `App::with_window`，在 capture_action 派发栈内窗口已被占用，查找必然失败
-- Split 双栏各自独立滚动为最终行为（见 ADR-0003）
+- 图片粘贴机制（kit 0.9.0 复核）：kit 提供 `Textarea::on_paste` 官方拦截点（`capture_action(Paste)` + `stop_propagation`），handler 签名 `Fn(&ClipboardItem, &mut Window, &mut App) -> bool`，返回 `true` 消费本次粘贴；图与文本并存时图片优先；图片经 `Image::from_bytes` 取字节 → `Images::import` → `TextareaState::insert` 光标处插入引用。handler 内实体更新必须经 `Entity::update` + handler 持有的 `&mut Window`——`WeakEntity::update_in` 走 `App::with_window`，在 capture_action 派发栈内窗口已被占用，查找必然失败
+- Split 双栏各自独立滚动为最终行为
 - 编辑器只含标题与正文，不含标签 UI（标签唯一查看编辑入口 = 左栏卡片右键菜单）
 
 ### 5.10 widgets
@@ -343,4 +343,4 @@ sequenceDiagram
 | 绝对路径              | 原样加载                 |
 | 其他相对路径          | 不渲染为图片，按原文展示 |
 
-三条解析规则与回退行为经 spike ② 验证通
+三条解析规则与回退行为经实机验证。

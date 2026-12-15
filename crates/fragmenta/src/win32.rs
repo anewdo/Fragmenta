@@ -1,5 +1,3 @@
-//! Windows 原生窗口工具
-
 #[cfg(windows)]
 use std::collections::HashMap;
 #[cfg(windows)]
@@ -94,7 +92,7 @@ pub fn trim_working_set() {
     }
 }
 
-/// 系统目录选择对话框（COM `IFileOpenDialog` + `FOS_PICKFOLDERS`，ticket 06）。
+/// 系统目录选择对话框（COM `IFileOpenDialog` + `FOS_PICKFOLDERS`）。
 /// 用户取消或失败返回 None（设置页保持原输入）。
 ///
 /// windows-sys 0.61 不再生成 COM 接口定义，此处按 SDK 头文件

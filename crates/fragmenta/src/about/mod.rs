@@ -10,11 +10,9 @@ use gpui_kit::*;
 use crate::ui::layout::content_column;
 use crate::ui::tokens::{self, TextRole, TextRoleExt as _};
 
-/// 项目主页（spec.md 信息常量）。
 const REPO_URL: &str = "https://github.com/anewdo/Fragmenta";
-/// 许可行（spec.md 信息常量）。
 const LICENSE_LINE: &str = "MIT License © 2026 niuniuzz";
-/// 应用图标展示边长：关于页局部特例，命名常量集中声明（ADR-0007）。
+/// 应用图标展示边长：关于页局部特例，命名常量集中声明。
 const ICON_SIZE: Pixels = px(64.);
 
 /// 应用图标纹理边长：显示尺寸的 2 倍，覆盖 200% 缩放下的 1:1 采样。

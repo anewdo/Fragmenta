@@ -1,5 +1,4 @@
-//! 标签管理
-//! （`#RRGGBB` 或 NULL = 未选色）。
+//! 标签与分类数据访问（`#RRGGBB` 或 NULL = 未选色）。
 
 use std::collections::HashMap;
 
@@ -115,7 +114,7 @@ impl Db {
     }
 
     /// 全量替换笔记标签：入参先经规范化（去首尾空白 / 丢弃空项 / 去重保序）。
-    /// 标签为显式实体，失去引用的标签留存于库（ADR-0008）。
+    /// 标签为显式实体，失去引用的标签留存于库，仅经标签页显式删除。
     pub fn set_note_tags(&self, note_id: i64, tags: &[String]) -> Result<()> {
         let normalized = normalize_tags(tags.iter().cloned());
         let mut conn = self.conn.lock().unwrap();

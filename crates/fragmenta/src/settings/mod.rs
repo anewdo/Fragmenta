@@ -1,5 +1,3 @@
-//! 设置功能：运行期状态与设置页。
-
 mod fonts;
 mod migrate;
 mod page;

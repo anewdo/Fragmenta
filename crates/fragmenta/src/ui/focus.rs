@@ -1,4 +1,4 @@
-//! 文本输入聚焦视觉（ADR-0010）：关闭 kit 焦点环后统一用 1px 主色描边。
+//! 文本输入聚焦视觉：关闭 kit 焦点环后统一用 1px 主色描边。
 
 use gpui_kit::component::FocusableExt as _;
 use gpui_kit::component::Theme;

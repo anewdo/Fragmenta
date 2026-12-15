@@ -2,7 +2,7 @@
 //! 以及把窗口 bounds 校验为可持久化的位置。
 //!
 //! 窗口 bounds 与显示器 bounds 同为全局逻辑坐标；跨显示器打开窗口时须
-//! 同时指定目标显示器 id，后端才会按该显示器 scale 换算坐标（§9 条目 5）。
+//! 同时指定目标显示器 id，后端才会按该显示器 scale 换算坐标。
 
 use gpui_kit::{App, Pixels, Point, WindowBounds};
 

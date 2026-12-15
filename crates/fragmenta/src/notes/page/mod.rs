@@ -43,7 +43,7 @@ pub(crate) struct NotesPage {
     /// 列表快照：查询失败时存错误信息（错误占位 + 重试）。
     list: Result<Vec<Note>, String>,
     /// 名字 → 展示颜色快照（DB 持久颜色，未选色为 None）：卡片徽片与
-    /// 标签编辑弹窗按名取色（ADR-0008）。
+    /// 标签编辑弹窗按名取色。
     tag_colors: HashMap<String, Option<Hsla>>,
     /// 全部标签条目快照（名称排序）：标签编辑弹窗的可选项来源。
     all_tags: Vec<TaxonomyEntry>,
@@ -73,7 +73,7 @@ impl NotesPage {
         let page = cx.entity().downgrade();
         let filter_panel = cx.new(|_| FilterPanel::new(page));
 
-        // 关键词每变一字即重拉（本地 SQLite 亚毫秒查询，D5 read-through）；
+        // 关键词每变一字即重拉（本地 SQLite 亚毫秒查询，无缓存）；
         // 聚焦 / 失焦只影响搜索框描边，重绘即可
         let query_sub = cx.subscribe(
             &query_input,
@@ -83,7 +83,7 @@ impl NotesPage {
                 _ => {}
             },
         );
-        // 订阅矩阵（§5.6）：列表页响应 Changed 重拉列表与筛选选项
+        // 列表页响应 Changed 重拉列表与筛选选项
         let changed_sub = cx.subscribe(&notes, |this, _, event: &NotesEvent, cx| {
             if matches!(event, NotesEvent::Changed) {
                 this.refresh(cx);
@@ -185,7 +185,7 @@ impl NotesPage {
     /// 载入前先 `flush_now` 目标 key 并重拉快照：目标笔记的待写内容可能
     /// 来自磁贴（或本编辑器上次编辑后 300ms 内被切走），先落库再读，
     /// 保证编辑器载入的是最新内容；前一笔记的 pending 防抖仍由 state
-    /// 保障落库（ADR-0001 按 key 分区，互不干扰）。重复点击同一卡片为
+    /// 保障落库（防抖槽按 key 分区，互不干扰）。重复点击同一卡片为
     /// 无操作（编辑中点击自身卡片不清空、不重载）。
     fn select_note(&mut self, note_id: i64, window: &mut Window, cx: &mut Context<Self>) {
         if self.selected == Some(note_id) {
@@ -265,7 +265,7 @@ impl NotesPage {
                             toast::error(err.to_string(), window, cx);
                             return false;
                         }
-                        // 删除协调（§5.6）：正打开的笔记被删 → 同步清空编辑器
+                        // 正打开的笔记被删 → 同步清空编辑器
                         if this.selected == Some(id) {
                             this.selected = None;
                             this.editor

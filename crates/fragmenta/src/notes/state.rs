@@ -72,20 +72,22 @@ impl NoteDraft {
 /// 防抖窗口：输入停笔后落库的等待时长。
 const DEBOUNCE: Duration = Duration::from_millis(300);
 
-/// 一个防抖槽的待写内容与计时任务（ADR-0001：按 NoteKey 分区）。
+/// 一个防抖槽的待写内容与计时任务（按 NoteKey 分区）。
 struct PendingWrite {
     draft: NoteDraft,
     /// 300ms 到期落库的任务；`Task` drop 即取消，重置计时 = 替换任务。
     timer: Option<Task<()>>,
 }
 
-/// 笔记 store：磁贴与主界面编辑器共用的写路径（D4）。
+/// 笔记 store：磁贴与主界面编辑器共用的写路径。
 ///
 /// - `save` 内部防抖，窗口内多次提交合并为最后一次内容；
 /// - 落库成功发 `Saved` + `Changed`，失败发 `Saved { Failed }` 且不打断后续重试；
 /// - 读路径 `notes` 直查，页面在 `Changed` 回调里重拉。
 pub struct NotesState {
     db: Arc<Db>,
+    /// 按笔记身份分区：多个磁贴可并发编辑各自的笔记，单一槽位会让后到的保存
+    /// 顶掉先到的草稿。
     pending: HashMap<NoteKey, PendingWrite>,
 }
 
@@ -181,7 +183,7 @@ impl NotesState {
         Ok(())
     }
 
-    /// read-through 直查（D5：本地 SQLite 亚毫秒查询，无缓存）。
+    /// read-through 直查（本地 SQLite 亚毫秒查询，无缓存）。
     pub fn notes(&self, filter: &NoteFilter) -> DbResult<Vec<Note>> {
         self.db.notes(filter)
     }

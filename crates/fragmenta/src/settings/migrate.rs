@@ -1,9 +1,9 @@
-//! 数据目录迁移编排（ADR-0002 / ADR-0006，ticket 06）：
-//! 目标目录校验、imgs 随迁拷贝与数据产物清理。
+//! 数据目录迁移编排：目标目录校验、imgs 随迁拷贝与数据产物清理。
 //!
-//! 迁移顺序由 [`SettingsState::set_data_dir`](super::state::SettingsState::set_data_dir)
-//! 编排：flush_all → 校验 → 在线备份试开 → imgs 随迁 → settings.save
-//! （失败清理目标产物并中止）→ 连接热替换 → 广播 → 删除旧数据文件。
+//! 顺序见 [`SettingsState::set_data_dir`](super::state::SettingsState::set_data_dir)：
+//! flush_all → 校验 → 在线备份试开 → imgs 随迁 → settings.save（失败清理目标产物并
+//! 中止）→ 连接热替换 → 广播 → 删除旧数据文件。删旧文件是为了避免两份数据并存、后续
+//! 写入分叉；旧文件夹本身保留，删除失败只警告，不回滚已提交的迁移。
 
 use std::io;
 use std::path::Path;
@@ -37,7 +37,7 @@ pub enum DataDirError {
     Save(#[from] fragmenta_core::settings::SettingsError),
 }
 
-/// 校验迁移目标目录（ADR-0006 配套）：不存在则新建；已存在时必须为空；
+/// 校验迁移目标目录：不存在则新建；已存在时必须为空；
 /// canonicalize 后与当前数据目录相同或互为父子嵌套一律拒绝；写入探针
 /// 验证可写。
 ///
@@ -131,7 +131,7 @@ pub(super) fn remove_data_products(dir: &Path) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    //! 迁移编排 headless 测试（ticket 06 / spec Testing Decisions）：真实
+    //! 迁移编排 headless 测试：真实
     //! SQLite + 真实临时目录（仓库 `temp/tests/`），经
     //! `SettingsState::set_data_dir` 公共 API 驱动，断言磁盘产物与库中数据，
     //! 无 mock 无桩。需访问 `pub(crate)` 的 NotesStore / ImageStore 全局，

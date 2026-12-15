@@ -1,5 +1,5 @@
 //! SettingsState headless 测试：主题 / 字号修改 → settings.json 真实落盘 +
-//! 广播 + kit 主题即时切换（真实文件系统，无 mock 无桩，架构 §5.6 / D8）。
+//! 广播 + kit 主题即时切换（真实文件系统，无 mock 无桩）。
 
 mod common;
 

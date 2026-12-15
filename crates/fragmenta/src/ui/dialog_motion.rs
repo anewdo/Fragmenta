@@ -1,4 +1,4 @@
-//! 弹窗动效（ADR-0010）：kit Dialog 与自绘弹窗共用一组主题 motion 参数。
+//! 弹窗动效：kit Dialog 与自绘弹窗共用一组主题 motion 参数。
 //!
 //! GPUI 没有 CSS 的 `filter: blur()`，动效以淡入淡出 + 短距离位移表达；
 //! 时长、曲率与位移全部取自主题 `motion_tokens`，减少动态效果时退化为即时呈现。

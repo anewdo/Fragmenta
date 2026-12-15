@@ -1,11 +1,9 @@
-//! 待办模型。
-
 use jiff::{
     Timestamp,
     civil::{Date, Time},
 };
 
-/// 待办：按日期组织的任务项，可标记完成状态（术语见 GLOSSARY.md）。
+/// 待办：按日期组织的任务项，可标记完成状态。
 #[derive(Debug, Clone, PartialEq)]
 pub struct Todo {
     pub id: i64,

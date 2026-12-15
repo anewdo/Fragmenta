@@ -60,7 +60,7 @@ pub enum DbError {
 
 pub type Result<T> = std::result::Result<T, DbError>;
 
-/// SQLite 门面：内部 `Mutex<Connection>`，全部方法串行化访问（架构 D2，无全局静态）。
+/// SQLite 门面：内部 `Mutex<Connection>`，全部方法串行化访问，无全局静态。
 pub struct Db {
     conn: Mutex<Connection>,
 }
@@ -135,7 +135,8 @@ impl Db {
         Ok(days)
     }
 
-    /// 在线一致备份到 dst（ADR-0002：数据迁移走 backup API，禁止文件系统裸拷）。
+    /// 在线一致备份到 dst：走 SQLite backup API 而非裸拷文件——WAL 模式下未 checkpoint
+    /// 的数据在 `-wal` 里，且拷贝期间的写入会得到中间态副本。
     ///
     /// dst 须为另一个 `Db` 实例；备份不中断源库读写（journal 模式无关）。
     pub fn backup_to(&self, dst: &Db) -> Result<()> {
@@ -146,7 +147,7 @@ impl Db {
         Ok(())
     }
 
-    /// 数据目录迁移第一步（ADR-0002 / 0006）：在线备份到 new_path 全新连接，
+    /// 数据目录迁移第一步：在线备份到 new_path 全新连接，
     /// 并以 `PRAGMA quick_check` 试开验证备份产物完整性；返回暂存实例。
     ///
     /// 暂存连接此刻未换入，迁移编排继续（imgs 随迁、settings.save），全部
@@ -165,7 +166,7 @@ impl Db {
         Ok(staged)
     }
 
-    /// 数据目录迁移收尾（ADR-0002 补注）：把已验证的暂存连接换入门面内部
+    /// 数据目录迁移收尾：把已验证的暂存连接换入门面内部
     /// （锁 mutex 单临界区），旧连接随暂存实例释放关闭。
     ///
     /// 全应用共享的 `Arc<Db>` 句柄不变，持有方零感知；调用后本实例的后续

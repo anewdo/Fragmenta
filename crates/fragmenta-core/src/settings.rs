@@ -60,7 +60,7 @@ pub struct Settings {
     pub data_dir: PathBuf,
     /// 磁贴呼出热键，如 "ctrl+alt+n"。
     pub tile_hotkey: String,
-    /// 关闭主窗口时直接退出；默认 false（托盘驻留，架构 §5.8）。
+    /// 关闭主窗口时直接退出；默认 false（托盘驻留）。
     pub close_to_quit: bool,
     /// 开机自启动；默认 false。应用层在开关开启时写入 HKCU Run 键
     pub autostart: bool,

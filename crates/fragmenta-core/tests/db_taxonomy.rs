@@ -1,7 +1,5 @@
-//! 标签持久层黑盒集成测试。
-//!
-//! 经公共 API（`Db::open` + 读写接口，真实 SQLite）验证条目查询（颜色 /
-//! 引用计数 / 名称排序）、标签实体化（失去引用不清理，ADR-0008）以及
+//! 标签持久层黑盒集成测试：经公共 API（`Db::open` + 读写接口，真实 SQLite）验证
+//! 条目查询（颜色 / 引用计数 / 名称排序）、标签实体化（失去引用不清理）以及
 //! 建 / 改 / 删与错误路径。
 
 mod common;
@@ -44,7 +42,7 @@ fn overview_returns_counts_colors_and_sort_order() {
     let counts: Vec<i64> = tags.iter().map(|t| t.note_count).collect();
     assert_eq!(counts, [2, 1]);
 
-    // 直写颜色后读回（选色写接口属后续 ticket，此处验证读路径）
+    // 直写颜色后读回，验证读路径
     raw_conn(&db_path)
         .execute("UPDATE tags SET color = '#2196F3' WHERE name = '急'", [])
         .unwrap();
@@ -60,7 +58,7 @@ fn overview_returns_counts_colors_and_sort_order() {
     assert_eq!(tag_colors.get("记录"), Some(&None));
 }
 
-/// 标签实体化（ADR-0008）：摘光挂载与删笔记后，标签仍留存于库。
+/// 标签实体化：摘光挂载与删笔记后，标签仍留存于库。
 #[test]
 fn tags_survive_detachment_and_note_deletion() {
     let dir = TempDir::new("db-taxonomy-survival");

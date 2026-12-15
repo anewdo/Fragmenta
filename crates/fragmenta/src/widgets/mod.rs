@@ -1,5 +1,3 @@
-//! 跨页面复用的通用小部件
-
 pub mod color_picker;
 pub mod resizable_split;
 pub mod toast;

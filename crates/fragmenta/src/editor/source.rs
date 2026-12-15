@@ -10,7 +10,7 @@ use gpui_kit::{
 ///
 /// 薄封装 [`TextareaState`]：宿主经 [`SourceText::element`] 拿到挂了粘贴钩子的
 /// [`Textarea`] 渲染元素；图片粘贴 → [`Images::import`] → 光标处插入
-/// `![图片](imgs/{hash}.{ext})`（架构 §8），文本粘贴走默认路径。
+/// `![图片](imgs/{hash}.{ext})`，文本粘贴走默认路径。
 pub struct SourceText {
     textarea: Entity<TextareaState>,
     images: Images,

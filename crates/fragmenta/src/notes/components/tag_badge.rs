@@ -1,7 +1,7 @@
 //! 笔记标签徽片：仅笔记卡片展示使用。
 //!
-//! 颜色取自条目的 DB 持久颜色（ADR-0008，`#RRGGBB` 落库）；未选色以
-//! 主题中性样式渲染。标签徽片为 outline Tag 带 `#` 前缀。
+//! 颜色取条目在 DB 中持久化的 `#RRGGBB`，未选色以主题中性样式渲染；徽片为 outline
+//! Tag 带 `#` 前缀。
 
 use gpui_kit::component::tag::Tag;
 use gpui_kit::component::{ActiveTheme as _, Sizable, Size, Theme};

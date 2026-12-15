@@ -1,5 +1,3 @@
-//! 热键管理
-
 use std::cell::RefCell;
 
 use global_hotkey::hotkey::{HotKey, HotKeyParseError};

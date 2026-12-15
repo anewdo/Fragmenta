@@ -1,14 +1,9 @@
 //! Markdown 编辑器组装：笔记页右栏，标题 + 正文 + 三模式。
 //!
-//! - 模式 `Source | Preview | Split`：Source = 源文本输入组件；
-//!   Preview = markdown + 图片路径插件；Split 双栏各自独立滚动（ADR-0003）
-//! - 编辑防抖保存与磁贴共用 `NotesState`；编辑器只以 `Note(id)` 为防抖
-//!   key（笔记必来自列表选中，无草稿晋升路径）
-//! - 不订阅 `Changed`（编辑器是当前笔记内容的事实
-//!   来源），只响应携带自己 key 的 `Saved` 更新保存状态
-//! - 载入 / 清空由笔记页驱动：页在选中前先 `flush_now` 目标 key 并重拉
-//!   快照，保证载入内容包含磁贴 / 本编辑器的最新待写内容；正打开的笔记
-//!   被删除时页调用 `clear`（cancel 待写槽，免于过期 upsert 报错）
+//! 编辑防抖与磁贴共用 `NotesState`，只以 `Note(id)` 为防抖 key（笔记必来自列表选中，
+//! 无草稿晋升路径）；不订阅 `Changed`，只响应携带自己 key 的 `Saved`。载入 / 清空由
+//! 笔记页驱动：选中前先 `flush_now` 并重拉快照，保证载入的是磁贴 / 编辑器的最新待写
+//! 内容；正编辑的笔记被删除时 `clear` 取消待写槽，免于过期 upsert 报错。
 
 use fragmenta_core::media::Images;
 use fragmenta_core::model::Note;
@@ -48,7 +43,7 @@ pub(super) enum EditorMode {
     Source,
     /// markdown 渲染预览。
     Preview,
-    /// 双栏：左源文右预览，各自独立滚动（ADR-0003）。
+    /// 双栏：左源文右预览，各自独立滚动（源文与渲染间无可靠锚点映射，同步成本远超收益）。
     Split,
 }
 
@@ -228,7 +223,7 @@ impl NoteEditor {
         cx.notify();
     }
 
-    /// 提交防抖保存：每次变更以全量内容重建该 key 的计时（ADR-0001）。
+    /// 提交防抖保存：每次变更以全量内容重建该 key 的计时。
     ///
     /// 编辑器只编辑已落库笔记（key 恒为 `Note(id)`），允许存空
     /// （"已落库不删"，与磁贴晋升后的语义一致）。
@@ -255,7 +250,7 @@ impl NoteEditor {
         cx.notify();
     }
 
-    /// markdown 预览：图片路径插件落地 §8 三条规则，滚动独立（ADR-0003）。
+    /// markdown 预览：图片路径插件解析图片引用，滚动独立。
     fn preview_element(&self, cx: &App) -> impl IntoElement {
         let content = self.source.value(cx);
         let images = self.images.clone();

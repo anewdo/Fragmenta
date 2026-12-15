@@ -16,7 +16,7 @@ const DARK_NAME: &str = "Fragmenta Dark";
 const LITERARY_GREEN_NAME: &str = "Fragmenta Literary Green";
 const CERAMIC_NAME: &str = "Fragmenta Ceramic";
 
-/// 弹窗入场 / 退场时长（ADR-0010）：kit 两种方向共用一个 token，
+/// 弹窗入场 / 退场时长：kit 两种方向共用一个 token，
 /// 取参考退场时长 0.28s，比 kit 默认 180ms 更从容。
 const DIALOG_DURATION: Duration = Duration::from_millis(280);
 
@@ -103,7 +103,7 @@ pub(crate) fn apply(theme: ThemeMode, system: KitThemeMode, cx: &mut App) {
         theme.apply_config(&config);
         theme.radius = tokens::radius::SM;
         theme.radius_lg = tokens::radius::MD;
-        // 焦点反馈统一改由 1px 主色描边承担（ADR-0010），关闭 kit 的 3px 焦点环。
+        // 焦点反馈统一改由 1px 主色描边承担，关闭 kit 的 3px 焦点环。
         theme.focus_ring = false;
         theme.motion.duration_normal = DIALOG_DURATION;
     });

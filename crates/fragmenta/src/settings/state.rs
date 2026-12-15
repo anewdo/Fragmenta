@@ -19,7 +19,7 @@ use crate::settings::fonts::{FontScope, FontSettings};
 use crate::settings::migrate::{self, DataDirError};
 use crate::ui::theme;
 
-/// App 级设置 store：运行期设置修改的唯一入口（D8 副作用集中）。
+/// App 级设置 store：运行期设置修改的唯一入口，主题 / 字号等副作用集中于此。
 pub(crate) struct SettingsStore(pub(crate) Entity<SettingsState>);
 
 impl Global for SettingsStore {}
@@ -345,7 +345,7 @@ impl SettingsState {
         cx.emit(SettingsEvent::Changed);
     }
 
-    /// 更新开机自启动（ticket 09）：开启时写入 HKCU Run 键，命令行
+    /// 更新开机自启动：开启时写入 HKCU Run 键，命令行
     /// `"{exe}" --silent`，每次开启按当前 exe 路径重写（便携 exe 移动后
     /// 再次开启即刷新）；关闭时删除该键。注册表操作成功后才更新内存态
     /// 并持久化 + 广播；失败返回 `Err`，内存态与 settings.json 均不变。
@@ -368,7 +368,7 @@ impl SettingsState {
         Ok(())
     }
 
-    /// 数据目录热迁移（ADR-0002 / 0006，ticket 06）：应用不重启，已开磁贴
+    /// 数据目录热迁移：应用不重启，已开磁贴
     /// 后续保存自动落新库。
     ///
     /// 编排顺序：前置 `flush_all`（pending 草稿完整落库）→ 校验目标目录
@@ -500,7 +500,7 @@ impl SettingsState {
     }
 }
 
-/// 系统外观 → kit 主题模式（Auto 解析规则，spike ③ 结论）。
+/// 系统外观 → kit 主题模式（Auto 的浅深解析）。
 fn kit_mode_of(appearance: WindowAppearance) -> KitThemeMode {
     match appearance {
         WindowAppearance::Dark | WindowAppearance::VibrantDark => KitThemeMode::Dark,

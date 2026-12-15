@@ -1,11 +1,9 @@
-//! 笔记模型。
-
 use jiff::Timestamp;
 
 /// 摘要截断长度（字符数）。
 const SUMMARY_MAX_CHARS: usize = 50;
 
-/// 笔记：核心内容实体，标题 + Markdown 正文，可挂多个标签（术语见 GLOSSARY.md）。
+/// 笔记：核心内容实体，标题 + Markdown 正文，可挂多个标签。
 #[derive(Debug, Clone, PartialEq)]
 pub struct Note {
     pub id: i64,

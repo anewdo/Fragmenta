@@ -478,7 +478,7 @@ impl Render for TileView {
             )
         };
 
-        // 保存状态文案（兼拖拽区内容；区域内无交互元素，§9 条目 2）
+        // 保存状态文案（兼拖拽区内容；区域内无交互元素）
         let status_label = match self.status {
             SaveIndicator::Untouched => None,
             SaveIndicator::Pending => Some("未保存"),
@@ -627,7 +627,7 @@ impl Render for TileView {
             .overflow_hidden()
             .child(topbar)
             .child(content)
-            // toast 浮层：deferred 图层，盖过弹窗与弹层（架构 §5.10）
+            // toast 浮层：deferred 图层，盖过弹窗与弹层
             .child(self.toast.clone())
     }
 }

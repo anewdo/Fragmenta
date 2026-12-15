@@ -1,5 +1,3 @@
-//! 标签管理页。
-
 mod page;
 mod state;
 mod tag_modal;

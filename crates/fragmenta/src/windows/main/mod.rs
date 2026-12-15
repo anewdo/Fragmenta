@@ -23,13 +23,13 @@ use crate::windows::monitor::{clamp_to_display, display_containing, persistable_
 /// 侧栏展开 / 收起宽度动画时长
 const SIDEBAR_TRANSITION_DURATION: Duration = Duration::from_millis(200);
 
-/// 标题栏应用图标边长：MainShell 局部特例，命名常量集中声明（ADR-0007）。
+/// 标题栏应用图标边长：MainShell 局部特例，命名常量集中声明。
 const TITLEBAR_ICON_SIZE: Pixels = px(32.);
 
 /// 标题栏图标纹理边长：显示尺寸的 2 倍，覆盖 200% 缩放下的 1:1 采样。
 const TITLEBAR_ICON_TEXTURE: u32 = 64;
 
-/// 主窗口单例登记：窗口 handle 存于 App 全局，重复 `open` 激活既有窗口（D7）。
+/// 主窗口单例登记：窗口 handle 存于 App 全局，重复 `open` 激活既有窗口。
 struct MainWindow {
     handle: AnyWindowHandle,
     _closed_sub: Subscription,
@@ -40,7 +40,7 @@ impl Global for MainWindow {}
 /// 开窗落定后的回放回调；`None` 表示开窗失败。
 type OpenWaiter = Box<dyn FnOnce(Option<AnyWindowHandle>, &mut App)>;
 
-/// 开窗进行中：期间的打开请求排队，窗口落定后统一回放（D7 单例不重复开窗）。
+/// 开窗进行中：期间的打开请求排队，窗口落定后统一回放，单例不重复开窗。
 #[derive(Default)]
 struct MainWindowOpening {
     waiters: Vec<OpenWaiter>,
@@ -48,7 +48,7 @@ struct MainWindowOpening {
 
 impl Global for MainWindowOpening {}
 
-/// 页面路由；各页 Entity 常驻于 shell，切换保留页面状态（架构 §5.8）。
+/// 页面路由；各页 Entity 常驻于 shell，切换保留页面状态。
 /// 当前页由侧栏菜单高亮指明，无需文字大标题。
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Page {
@@ -72,7 +72,7 @@ impl Render for SidebarResizeGhost {
     }
 }
 
-/// 打开主窗口；已开则激活既有窗口（单例幂等，D7）。
+/// 打开主窗口；已开则激活既有窗口（单例幂等）。
 pub fn open(cx: &mut App) {
     open_handle_with(cx, |_, _| {});
 }

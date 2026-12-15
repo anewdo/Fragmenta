@@ -5,6 +5,8 @@ resolver = "3"
 [workspace.package]
 version = "0.1.1"
 
+# 体积与启动开销优先，opt-level 保持默认 3（输入延迟等运行性能优先于极限体积）。
+# 不设 panic = "abort"：gpui 运行期依赖 catch_unwind 兜住排版与卸载阶段的 panic。
 [profile.release]
 lto = "fat"
 codegen-units = 1

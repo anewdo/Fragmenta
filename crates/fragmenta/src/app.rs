@@ -1,9 +1,8 @@
-//! 启动编排（架构 §3 / §5.7 / D3 / D6）：assets、主题、共享 store、热键与主窗口。
+//! 启动编排：assets、主题、共享 store、热键与主窗口。
 //!
-//! 运行期产物：exe 同级仅 `settings.json`（数据目录定位的唯一线索，D6 / ADR-0004）；
-//! 数据库与图片图库平铺于 `Settings.data_dir`（默认 exe 旁 `data/`，内含
-//! `fragmenta.db` 与 `imgs/`）。进程常驻（`QuitMode::Explicit`），
-//! 显式退出入口在托盘菜单。
+//! exe 同级只放 `settings.json`：数据目录可热迁移，启动时只能靠它定位数据库与图库
+//! （线索若落在注册表或 %APPDATA%，重装系统 / 换机后数据就"看起来全丢了"）；数据库
+//! 与图片图库平铺于 `Settings.data_dir`。进程常驻，退出入口在托盘菜单。
 
 pub(crate) mod quit;
 
@@ -83,10 +82,10 @@ pub fn run() {
         .with_assets(gpui_kit::assets::AllAssets::new(""))
         .run(move |cx| {
             gpui_kit::init(cx);
-            // 进程常驻（spike ⑤ 结论）：末窗关闭不退出，退出走统一退出路径
+            // 进程常驻：末窗关闭不退出，退出走统一退出路径
             cx.set_quit_mode(QuitMode::Explicit);
             // 数据库先于设置 store 打开：SettingsState 持有共享 Arc<Db>，
-            // 供数据目录迁移编排在线备份与连接热替换（ticket 06）
+            // 供数据目录迁移编排在线备份与连接热替换
             let db_path = settings.data_dir.join("fragmenta.db");
             let db = match Db::open(&db_path) {
                 Ok(db) => Arc::new(db),
@@ -95,7 +94,7 @@ pub fn run() {
                     std::process::exit(1);
                 }
             };
-            // 设置 store 构造即应用主题与字号（D8 副作用集中，无启动期双轨）
+            // 设置 store 构造即应用主题与字号：副作用集中一处，启动期无双轨
             let settings_state = cx.new(|cx| {
                 SettingsState::new(settings.clone(), settings_path.clone(), db.clone(), cx)
             });
@@ -120,7 +119,7 @@ pub fn run() {
             tray::init(cx);
             // 单实例激活：另一个进程的普通启动置位事件，这里打开 / 前置主窗口
             crate::single_instance::listen(activate_event, cx);
-            // 静默启动（ticket 09，开机自启动 Run 键携带 `--silent`）：
+            // 静默启动（开机自启动 Run 键携带 `--silent`）：
             // 不打开主窗口，仅托盘驻留；热键与托盘入口照常可用。
             // 手动启动（无参数）正常打开主窗口。
             if !silent {

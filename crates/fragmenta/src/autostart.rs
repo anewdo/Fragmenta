@@ -1,9 +1,8 @@
-//! 开机自启动: HKCU `Software\Microsoft\Windows\CurrentVersion\Run`
-//! 键值 "Fragmenta" 的写入与删除。
+//! 开机自启动：HKCU `Software\Microsoft\Windows\CurrentVersion\Run` 下 "Fragmenta" 值的
+//! 写入与删除。
 //!
-//! 开启时命令行固定为 `"{exe}" --silent`（带引号的当前 exe 路径 + 静默
-//! 参数），每次开启都按当前路径重写，便携 exe 移动后再开启即自动刷新；
-//! 关闭时删除该值，值本就不存在视为成功。非 Windows 平台为空实现。
+//! 开启时固定写 `"{当前 exe}" --silent`，每次开启按当前路径重写，便携 exe 移动后重新
+//! 开启即刷新；关闭时删除该值，本就不存在视为成功。非 Windows 平台为空实现。
 
 /// 开机自启动操作错误。
 #[derive(Debug, thiserror::Error)]

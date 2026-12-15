@@ -24,7 +24,7 @@ pub(super) fn forget(window: gpui_kit::AnyWindowHandle) {
     tiles.retain(|tile| tile.window.window_id() != window.window_id());
 }
 
-/// 打开新磁贴：每次呼出新开一个窗口，旧磁贴保留（D7 磁贴多开）。
+/// 打开新磁贴：每次呼出新开一个窗口，旧磁贴保留。
 pub fn open_new(cx: &mut App) {
     // 打开尺寸取自设置记忆（用户最近一次磁贴调整，默认 360×480）；
     // 手改 settings.json 可能给出低于最小尺寸的值，钳到 window_min_size 同款下限
@@ -32,7 +32,7 @@ pub fn open_new(cx: &mut App) {
     let (tile_w, tile_h) = (tile_w.as_f32().max(MIN_W), tile_h.as_f32().max(MIN_H));
 
     let mut tiles = TILES.lock().expect("磁贴登记表锁中毒");
-    // 清理已关磁贴；场上清空后下一次呼出自然回到首开定位（§5.8 重置规则）
+    // 清理已关磁贴；场上清空后下一次呼出自然回到首开定位
     tiles.retain(|tile| tile.view.is_upgradable());
 
     // 级联参照：创建时机最新的现存磁贴的当前位置（被挪动后跟随），
@@ -89,13 +89,13 @@ pub fn open_new(cx: &mut App) {
         size: size(px(tile_w), px(tile_h)),
     };
     // display_id 绑定目标显示器：gpui 后端按目标显示器 scale 换算 bounds
-    // 并校验中心点，缺失该 id 时窗口回退到主显示器默认居中（§9 条目 5）
+    // 并校验中心点，缺失该 id 时窗口回退到主显示器默认居中
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         display_id: Some(DisplayId::new(display_id)),
         titlebar: None,
         kind: WindowKind::PopUp,
-        // 最小尺寸：后端 WM_GETMINMAXINFO 原生钳制（api-notes §2 配套）
+        // 最小尺寸：后端 WM_GETMINMAXINFO 原生钳制
         window_min_size: Some(size(px(MIN_W), px(MIN_H))),
         ..Default::default()
     };
