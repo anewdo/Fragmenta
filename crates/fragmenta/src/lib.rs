@@ -20,3 +20,6 @@ pub mod utils;
 pub mod widgets;
 pub mod win32;
 pub mod windows;
+
+#[cfg(test)]
+pub(crate) mod test_support;

@@ -16,7 +16,6 @@ use fragmenta_core::{
 };
 use gpui_kit::{
     AnyWindowHandle, AppContext as _, Entity, Focusable as _, TestAppContext, VisualTestContext,
-    WindowOptions,
 };
 use jiff::{Timestamp, ZonedDateTime, civil::Date};
 use std::{path::PathBuf, sync::Arc};
@@ -34,7 +33,7 @@ fn open_tile(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<TileView>, Arc
             cx,
         )
     });
-    let (handle, tile) = cx.update(|cx| {
+    cx.update(|cx| {
         cx.set_global(NotesStore(notes));
         cx.set_global(TodosStore(todos));
         cx.set_global(SettingsStore(settings));
@@ -43,12 +42,10 @@ fn open_tile(cx: &mut TestAppContext) -> (AnyWindowHandle, Entity<TileView>, Arc
         cx.set_global(ImageStore(Images::new(PathBuf::from(
             "temp/tile-test-imgs",
         ))));
-        gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
-            cx.new(|cx| TileView::new(window, cx))
-        })
-        .unwrap()
     });
-    (handle, tile, db)
+    let (handle, tile) =
+        crate::test_support::open_window(cx, |window, cx| cx.new(|cx| TileView::new(window, cx)));
+    (handle.into(), tile, db)
 }
 
 fn insert_note(db: &Db, title: &str, content: &str) -> Note {

@@ -428,9 +428,9 @@ mod tests {
     use gpui_kit::component::dialog::Confirm;
     use gpui_kit::test::TestWindowExt as _;
     use gpui_kit::{
-        AppContext as _, Context, FocusHandle, InteractiveElement as _, IntoElement,
-        ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, TestAppContext,
-        Window, WindowOptions, div,
+        AnyWindowHandle, AppContext as _, Context, FocusHandle, InteractiveElement as _,
+        IntoElement, ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _,
+        TestAppContext, Window, div,
     };
 
     use crate::ui::dialog_motion;
@@ -454,15 +454,13 @@ mod tests {
         let toggles = Rc::new(Cell::new(0));
         let saves = Rc::new(Cell::new(0));
         let activations = Rc::new(Cell::new(0));
-        let (handle, probe) = cx.update(|cx| {
-            gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| {
-                cx.new(|cx| DialogProbe {
-                    checkbox: cx.focus_handle(),
-                    other: cx.focus_handle(),
-                })
+        let (handle, probe) = crate::test_support::open_window(cx, |_, cx| {
+            cx.new(|cx| DialogProbe {
+                checkbox: cx.focus_handle(),
+                other: cx.focus_handle(),
             })
-            .unwrap()
         });
+        let handle: AnyWindowHandle = handle.into();
 
         cx.update_window(handle, {
             let probe = probe.clone();

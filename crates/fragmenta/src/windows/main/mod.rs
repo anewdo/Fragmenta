@@ -37,6 +37,17 @@ struct MainWindow {
 
 impl Global for MainWindow {}
 
+/// 开窗落定后的回放回调；`None` 表示开窗失败。
+type OpenWaiter = Box<dyn FnOnce(Option<AnyWindowHandle>, &mut App)>;
+
+/// 开窗进行中：期间的打开请求排队，窗口落定后统一回放（D7 单例不重复开窗）。
+#[derive(Default)]
+struct MainWindowOpening {
+    waiters: Vec<OpenWaiter>,
+}
+
+impl Global for MainWindowOpening {}
+
 /// 页面路由；各页 Entity 常驻于 shell，切换保留页面状态（架构 §5.8）。
 /// 当前页由侧栏菜单高亮指明，无需文字大标题。
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -63,22 +74,24 @@ impl Render for SidebarResizeGhost {
 
 /// 打开主窗口；已开则激活既有窗口（单例幂等，D7）。
 pub fn open(cx: &mut App) {
-    open_handle(cx);
+    open_handle_with(cx, |_, _| {});
 }
 
-/// 打开或激活主窗口，并返回可承载退出提示的窗口。
-pub(crate) fn open_handle(cx: &mut App) -> Option<AnyWindowHandle> {
-    if let Some(handle) = cx.try_global::<MainWindow>().map(|reg| reg.handle) {
-        // 窗口仍存活则激活；已关闭时登记表过期，走重开路径
-        if cx.windows().contains(&handle)
-            && let Some(typed) = handle.downcast::<gpui_kit::base::Root>()
-            && typed
-                .update(cx, |_, window, _| window.activate_window())
-                .is_ok()
-        {
-            return Some(handle);
-        }
+/// 打开或激活主窗口，窗口可用后回调；开窗飞行期间不再重复开窗。
+pub(crate) fn open_handle_with(
+    cx: &mut App,
+    then: impl FnOnce(Option<AnyWindowHandle>, &mut App) + 'static,
+) {
+    if let Some(handle) = live_handle(cx) {
+        then(Some(handle), cx);
+        return;
     }
+    if !cx.has_global::<MainWindowOpening>() {
+        cx.set_global(MainWindowOpening::default());
+    }
+    cx.global_mut::<MainWindowOpening>()
+        .waiters
+        .push(Box::new(then));
 
     let (bounds, display_id) = initial_bounds(cx);
     let mut options = WindowOptions {
@@ -94,28 +107,65 @@ pub(crate) fn open_handle(cx: &mut App) -> Option<AnyWindowHandle> {
     if let Some(titlebar) = options.titlebar.as_mut() {
         titlebar.title = Some("Fragmenta".into());
     }
-    match gpui_kit::open_window(options, cx, |window, cx| {
+
+    let task = gpui_kit::open_window(options, cx, |window, cx| {
         cx.new(|cx| MainShell::new(window, cx))
-    }) {
-        Ok((handle, _)) => {
-            let closed_sub = cx.on_window_closed(move |cx, closed_id| {
-                let is_current = cx
-                    .try_global::<MainWindow>()
-                    .is_some_and(|main| main.handle.window_id() == closed_id);
-                if is_current && closed_id == handle.window_id() {
-                    cx.remove_global::<MainWindow>();
-                }
-            });
-            cx.set_global(MainWindow {
-                handle,
-                _closed_sub: closed_sub,
-            });
-            Some(handle)
+    });
+    cx.spawn(async move |cx| {
+        let opened = task.await;
+        cx.update(|cx| match opened {
+            Ok((handle, _)) => register_main(cx, handle),
+            Err(err) => {
+                eprintln!("[fragmenta] 打开主窗口失败: {err:?}");
+                replay_waiters(cx, None);
+            }
+        });
+    })
+    .detach();
+}
+
+/// 存活窗口才激活并返回；已关闭时登记表过期。
+fn live_handle(cx: &mut App) -> Option<AnyWindowHandle> {
+    let handle = cx.try_global::<MainWindow>()?.handle;
+    if !cx.windows().contains(&handle) {
+        return None;
+    }
+    let typed = handle.downcast::<gpui_kit::base::Root>()?;
+    typed
+        .update(cx, |_, window, _| window.activate_window())
+        .ok()?;
+    Some(handle)
+}
+
+/// 窗口落定：登记单例与关闭订阅。
+fn register_main(cx: &mut App, handle: AnyWindowHandle) {
+    let closed_sub = cx.on_window_closed(move |cx, closed_id| {
+        let is_current = cx
+            .try_global::<MainWindow>()
+            .is_some_and(|main| main.handle.window_id() == closed_id);
+        if is_current && closed_id == handle.window_id() {
+            cx.remove_global::<MainWindow>();
         }
-        Err(err) => {
-            eprintln!("[fragmenta] 打开主窗口失败: {err:?}");
-            None
-        }
+    });
+    cx.set_global(MainWindow {
+        handle,
+        _closed_sub: closed_sub,
+    });
+    replay_waiters(cx, Some(handle));
+}
+
+/// 回放开窗期间排队的请求；`handle` 为 `None` 表示开窗失败。
+fn replay_waiters(cx: &mut App, handle: Option<AnyWindowHandle>) {
+    let waiters = if cx.has_global::<MainWindowOpening>() {
+        std::mem::take(&mut cx.global_mut::<MainWindowOpening>().waiters)
+    } else {
+        Vec::new()
+    };
+    if cx.has_global::<MainWindowOpening>() {
+        cx.remove_global::<MainWindowOpening>();
+    }
+    for waiter in waiters {
+        waiter(handle, cx);
     }
 }
 

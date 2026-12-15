@@ -1,20 +1,23 @@
-//! toast（架构 §5.10）：App 级共享浮层，主窗口与磁贴窗各自挂载一份渲染。
+//! 队列与生命周期托管给 gpui-base 的 toast 设施：`ToastManager` 记录条目、
+//! 驱动进出场阶段与逐条滞留计时（`ToastOptions::timeout`，悬停展开堆叠时暂停），
+//! `ToastStack` 负责堆叠几何与展开动画。本模块提供卡片外观（图标 / 标题 /
+//! 明细 / 关闭按钮）与 deferred 图层挂载：以 [`TOAST_LAYER`] 绘制在弹窗
+//! （`10 + layer`）与弹层之上，卡片 `occlude` 保证点击不落入其下遮罩。
 //!
-//! 以 deferred 图层绘制在弹窗（`10 + layer`）与弹层（`POPUP_PRIORITY`）之上：
-//! 点击提示条（含关闭按钮）不会落入其下弹窗的遮罩，遮罩自身的点击关闭也不
-//! 受影响。条目携带触发窗口句柄，仅在该窗口可见；同一窗口至多同屏
-//! [`MAX_ON_SCREEN`] 条，超出时最老的存活条目立即进入退场腾出容量。滞留
-//! 时长由条目自带（notice 短 / report 长），到点播放退场动画后移除，期间
-//! 关闭按钮可提前触发退场。条目可选出现位置（右上 / 顶部居中），同位置的
-//! 条目纵向堆叠；入场动画随位置取横向或纵向滑动（respect 系统减少动态
-//! 效果设置）。
+//! 条目携带触发窗口句柄，仅在该窗口渲染；同一窗口至多同屏 [`MAX_ON_SCREEN`]
+//! 条，超出时最老的存活条目立即进入退场腾出容量。滞留时长由条目自带
+//! （notice 短 / report 长），关闭按钮可提前触发退场。
 
+use std::collections::HashMap;
 use std::time::Duration;
 
 use gpui_kit::assets::IconName;
-use gpui_kit::base::StyledExt as _;
+use gpui_kit::base::{
+    StyledExt as _, Toast as BaseToast, ToastManager, ToastMotion, ToastOptions, ToastStack,
+    ToastStackState, ToastTransitionStatus,
+};
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Icon, Sizable as _, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
@@ -33,8 +36,20 @@ const ENTER_DURATION: Duration = Duration::from_millis(240);
 const EXIT_DURATION: Duration = Duration::from_millis(180);
 /// 滑动行程（逻辑像素）。
 const SLIDE: Pixels = px(24.);
-/// 同一触发窗口同屏可见（含退场中）的条目上限；超出时最老存活条目立即退场。
+/// 同一触发窗口同屏可见的存活条目上限；超出时最老条目立即退场。
 const MAX_ON_SCREEN: usize = 3;
+/// 生命周期时钟步进：推进进出场阶段与自动隐藏计时。
+const ADVANCE_INTERVAL: Duration = Duration::from_millis(50);
+
+/// 堆叠运动参数：进出场时长与卡片动画一致，管理器据此决定
+/// 退场条目何时卸载。
+fn motion() -> ToastMotion {
+    ToastMotion {
+        duration: ENTER_DURATION,
+        exit_duration: EXIT_DURATION,
+        ..ToastMotion::sonner()
+    }
+}
 
 /// toast 级别：决定状态图标与强调色。
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -161,91 +176,168 @@ pub(crate) struct ToastStore(pub(crate) Entity<ToastState>);
 
 impl Global for ToastStore {}
 
-/// toast 队列中的一条：自带滞留计时与退场状态，条目间互不影响。
-struct ToastEntry {
-    /// 自增序号：动画与关闭按钮的元素 id、计时回调定位。
-    id: u64,
-    toast: Toast,
-    /// 触发窗口：浮层仅在该窗口渲染（主窗口 / 磁贴窗各自挂载同一实体）。
-    window: AnyWindowHandle,
-    /// 退场动画播放中：播完移除条目。
-    leaving: bool,
-    /// 到时自动关闭的计时；`Task` drop 即取消。
-    timer: Option<Task<()>>,
+/// 单个窗口的 toast 生命周期与堆叠状态：队列、计时与展开状态按窗口隔离。
+struct WindowToasts {
+    manager: ToastManager<u64, Toast>,
+    stacks: Vec<(Anchor, ToastStackState)>,
 }
 
-/// toast 状态：同屏多条队列，新条目入队而非替换。
+impl WindowToasts {
+    fn new() -> Self {
+        Self {
+            manager: ToastManager::new(motion()),
+            stacks: Vec::new(),
+        }
+    }
+
+    /// 取该锚点对应的堆叠状态（首次使用时登记）；`ToastStackState` 内部
+    /// 共享测量与展开状态，克隆后交给渲染元素持有。
+    fn stack_state(&mut self, anchor: Anchor) -> ToastStackState {
+        if let Some((_, state)) = self
+            .stacks
+            .iter()
+            .find(|(registered, _)| *registered == anchor)
+        {
+            return state.clone();
+        }
+        let state = ToastStackState::default();
+        self.stacks.push((anchor, state.clone()));
+        state
+    }
+
+    /// 堆叠是否被悬停 / 聚焦展开：展开期间暂停自动隐藏计时。
+    fn is_expanded(&self) -> bool {
+        self.stacks.iter().any(|(_, state)| state.is_expanded())
+    }
+}
+
+/// toast 状态：按窗口持有堆叠队列，驱动统一的生命周期时钟。
 pub(crate) struct ToastState {
-    entries: Vec<ToastEntry>,
+    windows: HashMap<WindowId, WindowToasts>,
     next_id: u64,
+    is_advancing: bool,
 }
 
 impl ToastState {
     pub(crate) fn new() -> Self {
         Self {
-            entries: Vec::new(),
+            windows: HashMap::new(),
             next_id: 0,
+            is_advancing: false,
         }
     }
 
-    /// 展示一条 toast（入队），并启动该条目的滞留计时；同屏超出上限时
-    /// 最老的存活条目立即进入退场。
+    /// 展示一条 toast（入队），同屏超出上限时最老的存活条目立即进入退场。
     pub(crate) fn show(&mut self, toast: Toast, window: AnyWindowHandle, cx: &mut Context<Self>) {
         let id = self.next_id;
         self.next_id += 1;
-        let dwell = toast.dwell;
-        self.entries.push(ToastEntry {
+        let timeout = toast.dwell;
+        let now = cx.background_executor().now();
+        let window_toasts = self
+            .windows
+            .entry(window.window_id())
+            .or_insert_with(WindowToasts::new);
+        window_toasts.manager.push(
             id,
             toast,
-            window,
-            leaving: false,
-            timer: Some(cx.spawn(async move |this, cx| {
-                cx.background_executor().timer(dwell).await;
-                let _ = this.update(cx, |state, cx| state.begin_leave(id, cx));
-            })),
-        });
-        // 同屏容量按触发窗口计（含退场中的条目）
-        let alive = self
-            .entries
+            ToastOptions {
+                timeout: Some(timeout),
+            },
+            now,
+        );
+
+        // 同屏容量按存活条目计；超出时让最老的存活条目立即退场。
+        let alive: Vec<u64> = window_toasts
+            .manager
             .iter()
-            .filter(|entry| !entry.leaving && entry.window == window)
-            .count();
-        if alive > MAX_ON_SCREEN {
-            let oldest = self
-                .entries
-                .iter()
-                .find(|entry| !entry.leaving && entry.window == window)
-                .map(|entry| entry.id);
-            if let Some(oldest) = oldest {
-                self.begin_leave(oldest, cx);
+            .filter(|(_, _, status)| *status != ToastTransitionStatus::Ending)
+            .map(|(id, _, _)| *id)
+            .collect();
+        if alive.len() > MAX_ON_SCREEN {
+            window_toasts.manager.dismiss(&alive[0], now);
+        }
+
+        self.start_advancing(cx);
+        cx.notify();
+    }
+
+    /// 提前退场（关闭按钮）：进入退场阶段，动画结束时由管理器移除。
+    fn dismiss(&mut self, id: u64, cx: &mut Context<Self>) {
+        let now = cx.background_executor().now();
+        let mut changed = false;
+        for window in self.windows.values_mut() {
+            changed |= window.manager.dismiss(&id, now);
+        }
+        if changed {
+            self.start_advancing(cx);
+            cx.notify();
+        }
+    }
+
+    /// 推进所有窗口的生命周期时钟；堆叠展开时暂停该窗口的隐藏计时。
+    fn advance(&mut self, cx: &mut Context<Self>) {
+        let now = cx.background_executor().now();
+        let mut changed = false;
+        for window in self.windows.values_mut() {
+            let paused = window.is_expanded();
+            changed |= window.manager.advance(now, paused).changed;
+        }
+        if changed {
+            cx.notify();
+        }
+    }
+
+    /// 是否仍有条目在过渡或倒数：无条目时时钟空转即退出。
+    fn needs_clock(&self) -> bool {
+        self.windows
+            .values()
+            .any(|window| !window.manager.is_empty())
+    }
+
+    /// 启动生命周期时钟；已有循环在跑时不重复启动。
+    fn start_advancing(&mut self, cx: &mut Context<Self>) {
+        if self.is_advancing {
+            return;
+        }
+        self.is_advancing = true;
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(ADVANCE_INTERVAL).await;
+                let running = this.update(cx, |state, cx| {
+                    state.advance(cx);
+                    state.is_advancing = state.needs_clock();
+                    state.is_advancing
+                });
+                if !matches!(running, Ok(true)) {
+                    break;
+                }
             }
-        }
-        cx.notify();
+        })
+        .detach();
     }
 
-    /// 进入退场：滞留到时、点击关闭或容量驱逐触发；退场动画播完后移除。
-    fn begin_leave(&mut self, id: u64, cx: &mut Context<Self>) {
-        let Some(entry) = self.entries.iter_mut().find(|entry| entry.id == id) else {
-            return;
-        };
-        if entry.leaving {
-            return;
-        }
-        entry.leaving = true;
-        entry.timer = Some(cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(EXIT_DURATION).await;
-            let _ = this.update(cx, |state, cx| state.remove(id, cx));
-        }));
-        cx.notify();
+    /// 当前窗口待渲染的卡片：管理器按入队顺序给出条目与阶段。
+    fn visible_cards(&self, window_id: WindowId) -> Vec<CardSpec> {
+        self.windows
+            .get(&window_id)
+            .map(|window| {
+                window
+                    .manager
+                    .iter()
+                    .map(|(id, toast, status)| CardSpec {
+                        id: *id,
+                        status,
+                        kind: toast.kind,
+                        placement: toast.placement,
+                        title: toast.title.clone(),
+                        detail: toast.detail.clone(),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
-    /// 退场结束（或条目已不存在的防御）：从队列移除。
-    fn remove(&mut self, id: u64, cx: &mut Context<Self>) {
-        self.entries.retain(|entry| entry.id != id);
-        cx.notify();
-    }
-
-    /// 构建单条卡片：icon 居左、文本居右、关闭按钮收尾。
+    /// 单条卡片：icon 居左、文本居右、关闭按钮收尾。
     /// 卡片 `relative` 定位，滑动动画以 inset 偏移实现，堆叠互不干扰。
     fn render_card(spec: &CardSpec, cx: &mut Context<Self>) -> AnyElement {
         let (foreground, muted, border, popover) = {
@@ -262,15 +354,18 @@ impl ToastState {
         let title = spec.title.clone();
         let detail = spec.detail.clone();
         let id = spec.id;
-        let leaving = spec.leaving;
+        let closing = spec.status == ToastTransitionStatus::Ending;
         let placement = spec.placement;
 
         // occlude：卡片区域遮挡其下图层的命中测试，点击（含关闭按钮）
         // 不会穿透到弹窗遮罩。卡片在堆叠容器流内 `relative` 定位，
         // 动画偏移不改变其占位。
-        let card = h_flex()
+        BaseToast::new(ElementId::NamedInteger("toast-card".into(), id))
+            .transition_status(spec.status)
             .relative()
             .w_full()
+            .occlude()
+            .h_flex()
             .items_start()
             .gap(tokens::spacing::SM)
             .p(tokens::spacing::SM)
@@ -279,7 +374,6 @@ impl ToastState {
             .border_color(border)
             .bg(popover)
             .shadow_sm()
-            .occlude()
             .child(Icon::new(icon).size_4().text_color(icon_color))
             .child(
                 v_flex()
@@ -302,11 +396,11 @@ impl ToastState {
                     .ghost()
                     .xsmall()
                     .icon(IconName::X)
-                    .on_click(cx.listener(move |this, _, _, cx| this.begin_leave(id, cx))),
+                    .on_click(cx.listener(move |this, _, _, cx| this.dismiss(id, cx))),
             )
             .with_animation(
-                ElementId::NamedInteger(format!("toast-slide-{id}").into(), leaving as u64),
-                Animation::new(if leaving {
+                ElementId::NamedInteger(format!("toast-slide-{id}").into(), closing as u64),
+                Animation::new(if closing {
                     EXIT_DURATION
                 } else {
                     ENTER_DURATION
@@ -315,7 +409,7 @@ impl ToastState {
                 move |this, delta| match placement {
                     // 右上：沿水平滑入 / 滑出。
                     ToastPlacement::TopRight => {
-                        if leaving {
+                        if closing {
                             this.opacity(1. - delta).left(delta * SLIDE)
                         } else {
                             this.opacity(delta).left((1. - delta) * SLIDE)
@@ -323,22 +417,49 @@ impl ToastState {
                     }
                     // 顶部居中：沿垂直从上方滑入 / 滑出。
                     ToastPlacement::TopCenter => {
-                        if leaving {
+                        if closing {
                             this.opacity(1. - delta).top(-delta * SLIDE)
                         } else {
                             this.opacity(delta).top(-(1. - delta) * SLIDE)
                         }
                     }
                 },
-            );
-        card.into_any_element()
+            )
+            .into_any_element()
+    }
+
+    /// 单个锚点的堆叠：kit 负责层间偏移、展开与重排动画。
+    fn render_stack(
+        id: ElementId,
+        anchor: Anchor,
+        state: ToastStackState,
+        specs: Vec<CardSpec>,
+        anchor_top: Pixels,
+        center_left: Pixels,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let stack = specs
+            .into_iter()
+            .fold(ToastStack::new(id, state), |stack, spec| {
+                let item_id = ElementId::NamedInteger("toast".into(), spec.id);
+                let card = Self::render_card(&spec, cx);
+                stack.item(item_id, card)
+            })
+            .placement(anchor)
+            .w(tokens::widths::TOAST)
+            .absolute();
+        let stack = match anchor {
+            Anchor::TopCenter => stack.top(anchor_top).left(center_left),
+            _ => stack.top(anchor_top).right(tokens::spacing::LG),
+        };
+        stack.into_any_element()
     }
 }
 
 /// 单条卡片的渲染数据：从队列条目拷贝，避免渲染期间持有状态借用。
 struct CardSpec {
     id: u64,
-    leaving: bool,
+    status: ToastTransitionStatus,
     kind: ToastKind,
     placement: ToastPlacement,
     title: String,
@@ -347,45 +468,31 @@ struct CardSpec {
 
 impl Render for ToastState {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let handle = window.window_handle();
-        let cards: Vec<CardSpec> = self
-            .entries
-            .iter()
-            .filter(|entry| entry.window == handle)
-            .map(|entry| CardSpec {
-                id: entry.id,
-                leaving: entry.leaving,
-                kind: entry.toast.kind,
-                placement: entry.toast.placement,
-                title: entry.toast.title.clone(),
-                detail: entry.toast.detail.clone(),
-            })
-            .collect();
+        let window_id = window.window_handle().window_id();
+        let cards = self.visible_cards(window_id);
         if cards.is_empty() {
             // 无内容时仅占 absolute 定位，不参与 flex 布局
             return div().absolute().into_any_element();
         }
-
-        // 按出现位置分组堆叠（保持入队顺序）
-        let top_right: Vec<&CardSpec> = cards
-            .iter()
-            .filter(|spec| spec.placement == ToastPlacement::TopRight)
-            .collect();
-        let top_center: Vec<&CardSpec> = cards
-            .iter()
-            .filter(|spec| spec.placement == ToastPlacement::TopCenter)
-            .collect();
 
         let viewport = window.viewport_size();
         // 顶部居中锚点：水平居中（窗口窄于卡片时贴左缘防溢出）
         let center_left =
             px(((viewport.width.as_f32() - tokens::widths::TOAST.as_f32()) / 2.).max(0.));
         let anchor_top = tokens::heights::TITLE_BAR + tokens::spacing::LG;
-        let mut stack = |specs: &[&CardSpec]| {
-            v_flex()
-                .gap(tokens::spacing::SM)
-                .children(specs.iter().map(|spec| Self::render_card(spec, cx)))
-        };
+
+        let (top_right, top_center): (Vec<CardSpec>, Vec<CardSpec>) = cards
+            .into_iter()
+            .partition(|spec| spec.placement == ToastPlacement::TopRight);
+
+        let window_toasts = self
+            .windows
+            .get_mut(&window_id)
+            .expect("有卡片即已登记窗口状态");
+        let right_state =
+            (!top_right.is_empty()).then(|| window_toasts.stack_state(Anchor::TopRight));
+        let center_state =
+            (!top_center.is_empty()).then(|| window_toasts.stack_state(Anchor::TopCenter));
 
         // 与弹窗同构的 deferred 图层宿主：卡片窗口坐标定位；宿主自身无
         // 鼠标处理，卡片之外的点击照常到达其下的弹窗遮罩。
@@ -397,25 +504,27 @@ impl Render for ToastState {
                     .left_0()
                     .w(viewport.width)
                     .h(viewport.height)
-                    .when(!top_right.is_empty(), |this| {
-                        this.child(
-                            div()
-                                .absolute()
-                                .top(anchor_top)
-                                .right(tokens::spacing::LG)
-                                .w(tokens::widths::TOAST)
-                                .child(stack(&top_right)),
-                        )
+                    .when_some(right_state, |this, state| {
+                        this.child(Self::render_stack(
+                            ElementId::NamedInteger("toast-stack".into(), 0),
+                            Anchor::TopRight,
+                            state,
+                            top_right,
+                            anchor_top,
+                            center_left,
+                            cx,
+                        ))
                     })
-                    .when(!top_center.is_empty(), |this| {
-                        this.child(
-                            div()
-                                .absolute()
-                                .top(anchor_top)
-                                .left(center_left)
-                                .w(tokens::widths::TOAST)
-                                .child(stack(&top_center)),
-                        )
+                    .when_some(center_state, |this, state| {
+                        this.child(Self::render_stack(
+                            ElementId::NamedInteger("toast-stack".into(), 1),
+                            Anchor::TopCenter,
+                            state,
+                            top_center,
+                            anchor_top,
+                            center_left,
+                            cx,
+                        ))
                     }),
             ),
         )

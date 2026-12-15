@@ -99,13 +99,17 @@ pub fn open_new(cx: &mut App) {
         window_min_size: Some(size(px(MIN_W), px(MIN_H))),
         ..Default::default()
     };
-    match gpui_kit::open_window(options, cx, |window, cx| {
+    drop(tiles);
+
+    let task = gpui_kit::open_window(options, cx, |window, cx| {
         cx.new(|cx| TileView::new(window, cx))
-    }) {
-        Ok((window, view)) => tiles.push(TileEntry {
+    });
+    cx.spawn(async move |_| match task.await {
+        Ok((window, view)) => TILES.lock().expect("磁贴登记表锁中毒").push(TileEntry {
             view: view.downgrade(),
             window,
         }),
         Err(err) => eprintln!("[fragmenta] 打开磁贴失败: {err:?}"),
-    }
+    })
+    .detach();
 }

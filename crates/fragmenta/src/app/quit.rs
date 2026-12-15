@@ -36,14 +36,16 @@ pub(crate) fn request_quit(cx: &mut App) {
     cx.set_global(QuitPrompt);
     // 关窗回调仍持有当前 Window；延迟更新以避开窗口重入。
     cx.defer(|cx| {
-        if let Some(handle) = windows::main::open_handle(cx) {
+        windows::main::open_handle_with(cx, |handle, cx| {
+            let Some(handle) = handle else {
+                cx.remove_global::<QuitPrompt>();
+                return;
+            };
             if let Err(err) = handle.update(cx, |_, window, cx| quit_failed_dialog(window, cx)) {
                 cx.remove_global::<QuitPrompt>();
                 eprintln!("[fragmenta] 显示退出提示失败: {err:?}");
             }
-        } else {
-            cx.remove_global::<QuitPrompt>();
-        }
+        });
     });
 }
 
@@ -110,9 +112,7 @@ mod tests {
     use fragmenta_core::model::NoteFilter;
     use fragmenta_core::settings::Settings;
     use gpui_kit::test::TestWindowExt as _;
-    use gpui_kit::{
-        AnyWindowHandle, Context, IntoElement, Render, TestAppContext, WindowOptions, div,
-    };
+    use gpui_kit::{AnyWindowHandle, Context, IntoElement, Render, TestAppContext, div};
     use std::path::PathBuf;
     use std::sync::Arc;
 
@@ -149,12 +149,14 @@ mod tests {
             );
             assert_eq!(state.flush_all(cx), SaveStatus::Failed);
         });
-        let (handle, host) = cx.update(|cx| {
-            cx.set_global(NotesStore(notes.clone()));
-            cx.set_global(QuitPrompt);
-            gpui_kit::open_window(WindowOptions::default(), cx, |_, cx| cx.new(|_| PromptHost))
-                .unwrap()
-        });
+        let (handle, host) = {
+            cx.update(|cx| {
+                cx.set_global(NotesStore(notes.clone()));
+                cx.set_global(QuitPrompt);
+            });
+            crate::test_support::open_window(cx, |_, cx| cx.new(|_| PromptHost))
+        };
+        let handle: AnyWindowHandle = handle.into();
         cx.update_window(handle, |_, window, cx| {
             quit_failed_dialog(window, cx);
             window.render_frame(cx);
@@ -250,6 +252,8 @@ mod tests {
             assert!(cx.windows().is_empty());
             request_quit(cx);
         });
+        // 开窗落定在下一轮 executor：推进到静默后再断言窗口已建。
+        cx.run_until_parked();
         let windows = cx.windows();
         assert_eq!(windows.len(), 1);
         let handle = windows[0];

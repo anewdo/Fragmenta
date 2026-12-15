@@ -10,7 +10,7 @@ mod imp {
     use crate::windows;
 
     /// exe 内嵌图标资源 ID：build.rs 经 winresource 默认以 ID 1 写入，
-    /// gpui-pre-windows 的原生窗口图标同样读取 ID 1。
+    /// gpui_platform_windows 的原生窗口图标同样读取 ID 1。
     const APP_ICON_RESOURCE_ID: u16 = 1;
 
     /// 托盘对象存全局（非 `Send`，仅 gpui 主循环线程访问）。

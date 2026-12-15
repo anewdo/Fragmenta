@@ -9,6 +9,8 @@ use gpui_kit::component::animation::{EffectTransition, ease_out_cubic};
 use gpui_kit::component::{ActiveTheme as _, Colorize as _, Icon, Sizable, Size, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+// `prelude::*` 与根 `*` 都带 `IntoElement` 派生宏，显式导入消除歧义。
+use gpui_kit::IntoElement;
 
 use crate::ui::tokens::{self, TextRole, TextRoleExt};
 use crate::utils::palette::filled_foreground;

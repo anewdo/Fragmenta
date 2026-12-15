@@ -374,7 +374,7 @@ mod tests {
     use crate::utils::palette::{format_hex_color, parse_hex_color};
     use crate::widgets::toast::{ToastState, ToastStore};
     use fragmenta_core::db::Db;
-    use gpui_kit::{AnyWindowHandle, AppContext as _, Entity, TestAppContext, WindowOptions, hsla};
+    use gpui_kit::{AnyWindowHandle, AppContext as _, Entity, TestAppContext, hsla};
     use std::sync::Arc;
 
     /// 装配标签管理页（真实内存 Db + 依赖的 global 登记）。
@@ -384,16 +384,15 @@ mod tests {
         let notes = cx.new(|_| NotesState::new(db.clone()));
         let taxonomy = cx.new(|_| TaxonomyState::new(db.clone()));
         let toast = cx.new(|_| ToastState::new());
-        let (handle, page) = cx.update(|cx| {
+        cx.update(|cx| {
             cx.set_global(NotesStore(notes));
             cx.set_global(TaxonomyStore(taxonomy));
             cx.set_global(ToastStore(toast));
-            gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
-                cx.new(|cx| TaxonomyPage::new(window, cx))
-            })
-            .unwrap()
         });
-        (handle, page, db)
+        let (handle, page) = crate::test_support::open_window(cx, |window, cx| {
+            cx.new(|cx| TaxonomyPage::new(window, cx))
+        });
+        (handle.into(), page, db)
     }
 
     /// 打开弹窗并驱动一次提交：设名称、选色后 commit。

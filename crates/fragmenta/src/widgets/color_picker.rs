@@ -18,6 +18,8 @@ use gpui_kit::component::{
 };
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+// `prelude::*` 与根 `*` 都带 `IntoElement` 派生宏，显式导入消除歧义。
+use gpui_kit::IntoElement;
 
 use crate::ui::focus::{TextFieldExt as _, input_border};
 use crate::ui::tokens::{self, TextRole, TextRoleExt};
