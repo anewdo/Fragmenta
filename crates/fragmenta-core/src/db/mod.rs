@@ -1,7 +1,6 @@
 //! db:SQLite 全部 SQL 与迁移的唯一归属
 //!
-//! state 层私有持有 `Arc<Db>`，页面禁止 import 本模块；
-//! 本 crate 零 gpui 依赖，数据逻辑可独立编译与测试。
+//! 窗口通过共享的 `Arc<Db>` 调用数据接口，查询和迁移均可独立测试。
 
 mod migrate;
 mod notes;

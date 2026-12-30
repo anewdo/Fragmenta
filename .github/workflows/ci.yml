@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, rewrite/nsh]
     paths-ignore:
       - "docs/**"
       - "**/*.md"
@@ -34,7 +34,7 @@ jobs:
         run: cargo fmt --all --check
 
       - name: Clippy
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --workspace --locked --all-targets -- -D warnings
 
       - name: Test
-        run: cargo test
+        run: cargo test --workspace --locked

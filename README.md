@@ -1,88 +1,47 @@
-<p align="center">
-  <img src="assets/readme/app.png" width="104" alt="Fragmenta 图标">
-</p>
+<p align="center"><img src="assets/readme/app.png" width="86" alt="Fragmenta"></p>
 
-<h1 align="center">Fragmenta</h1>
+# Fragmenta · Native Shell
 
-<p align="center">
-  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-edition%202024-CE422B?logo=rust&logoColor=white" alt="Rust"></a>
-  <a href="https://crates.io/crates/gpui-kit"><img src="https://img.shields.io/badge/gpui--kit-0.9.0-4B8BBE" alt="gpui-kit"></a>
-  <a href="https://www.sqlite.org/"><img src="https://img.shields.io/badge/SQLite-rusqlite%200.40-003B57?logo=sqlite&logoColor=white" alt="SQLite"></a>
-  <a href="https://github.com/anewdo/Fragmenta/releases"><img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4?logo=windows&logoColor=white" alt="Windows"></a>
-</p>
+`rewrite/nsh` 是 Fragmenta 的 Windows 桌面重写分支。主窗口、快捷便笺、托盘、全局热键和单实例启动使用 [Native Shell](https://github.com/longbridge/nsh) 的纯 Rust 接口。SQLite 数据库、图片和设置沿用原项目的格式。
 
-Fragmenta 是一款轻量的 Windows 桌面速记与笔记管理应用：基于Rust GPUI Kit构建，原生桌面App，无WebView开销，常驻内存低、应用体积小，以单个 exe 绿色便携分发，免安装，复制到任意可写目录即可运行。
+## 开始使用
 
-## 功能
+把此分支生成的 `fragmenta.exe` 放到可写目录，双击启动。上游仓库的历史发行版使用不同的界面框架。
 
-### Markdown 预览与编辑
+| 操作 | 入口 |
+| --- | --- |
+| 记一条笔记 | 在笔记页按 `Ctrl+N` 或点「新建笔记」，输入停止 300 毫秒后自动保存 |
+| 查看 Markdown | 在「源码」「预览」「分屏」之间切换，拖动分隔线调整宽度 |
+| 插入图片 | 点击「图片」选择本地文件，或在正文中粘贴剪贴板图片 |
+| 查找笔记 | 搜索标题或正文，按多个标签取交集，点击排序按钮切换顺序 |
+| 管理日程 | 在「待办」选择日期，添加全天事项或当天的时间段 |
+| 打开快捷便笺 | 按 `Ctrl+Alt+N`，也可使用侧栏或托盘菜单。允许同时打开多个小窗 |
+| 手动保存 | 在主窗口按 `Ctrl+S` |
+| 完全退出 | 使用托盘菜单「退出」，或在设置中启用「关闭主窗口时退出应用」 |
 
-![Markdown 预览与编辑](assets/readme/MarkdwonPreview.png)
+![笔记与 Markdown 分屏](assets/readme/MarkdownPreview.png)
 
-### 待办事项
+![按日管理待办](assets/readme/Todo.png)
 
-![待办事项](assets/readme/Todo.png)
+![快捷便笺](assets/readme/StickyNote1.png)
 
-### 快捷便笺
+## 数据和升级
 
-![快捷便笺1](assets/readme/StickyNote1.png)
-![快捷便笺2](assets/readme/StickyNote2.png)
-![快捷便笺3](assets/readme/StickyNote3.png)
+- 默认在程序旁保存 `settings.json`，数据目录内有 `fragmenta.db` 和按需创建的 `imgs/`。设置中的 `data_dir` 可以指向其他位置。
+- 试用前请先退出旧版本并备份设置和数据目录。若希望单独试用，把新 exe 放在另一个空目录。复制旧设置文件后，请留意其保存的绝对路径可能仍指向原库。
+- 「设置 → 更改存储路径」要求选择空目录。迁移成功后，旧目录保留切换时的副本，后续修改只写入新目录。恢复默认位置也需要空目录。
+- 「导出全部笔记为 Markdown」为每条笔记生成一个文件，并将引用的图库图片汇集到 `assets/`。目标目录非空时会创建新的子目录。待办与应用设置请通过完整备份保存。
 
-### 内存占用
+## 构建与验证
 
-|                        | 后台    | 常驻      |
-| ---------------------- | ------- | --------- |
-| 基础占用               | ≈2~3MB | ≈2~3MB   |
-| 以下数据都计算基础占用 | /       | /         |
-| 主窗口                 | /       | ≈10~15MB |
-| 单个小窗               | /       | ≈9~12MB  |
-| 5个小窗                | /       | ≈12~13MB |
+在 Windows x64 上准备稳定版 Rust（MSVC 工具链）、Visual Studio C++ 桌面开发工具和 Windows SDK。此分支锁定 NSH 0.11.1，已用 Rust 1.101.0 构建。进入本分支的仓库根目录后执行以下命令。
 
-## 快速开始
-
-### 下载与运行
-
-1. 打开 [Releases](https://github.com/anewdo/Fragmenta/releases)，下载最新的 `Fragmenta_vX.Y.Z_x64.exe`。
-2. 将 exe 放到任意有写入权限的目录（避免 `Program Files` 等受保护位置），双击运行，无需安装。
-3. 首次运行如遇 SmartScreen 提示，点击「更多信息」→「仍要运行」。
-4. 按 `Ctrl+Alt+N` 呼出快捷便笺窗口；托盘图标可打开主窗口。
-
-### 文件组织
-
-默认布局：
-
-- `Fragmenta.exe`：应用本体。
-- `settings.json`：应用设置，同时是定位数据目录的唯一线索。
-- `data/`：数据目录，内含 `fragmenta.db`（笔记与待办）和 `imgs/`（图片图库）。
-
-使用建议：
-
-- 移动或备份时，把 exe、`settings.json` 与 `data/` 作为一个整体处理，不要只移动 exe。
-- 升级时先退出应用，再用新 exe 覆盖旧 exe，保留 `settings.json` 与 `data/`。
-- 更换数据位置时使用设置页的「更改存储路径」，由应用完成迁移；不要手动搬动或删除 `fragmenta.db`、`imgs/`。
-- 备份时先退出应用，再复制整个目录；应用运行期间不要移动或删除 `data/` 中的文件。
-- 修改设置请在应用内进行，不要手动编辑或删除 `settings.json`。
-
-## 从源码构建
-
-### 环境要求
-
-- Windows 10 / 11 x64
-- Rust stable 工具链（支持 edition 2024，即 1.85 及以上）
-- MSVC 目标 `x86_64-pc-windows-msvc`，以及 Visual Studio Build Tools（MSVC 编译器与 Windows SDK）
-- Git
-
-### 构建
-
-```bash
-git clone https://github.com/anewdo/Fragmenta.git
-cd Fragmenta
+```powershell
+cargo run --locked
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
 cargo build --release --locked
 ```
 
-产物为 `target/release/fragmenta.exe`。开发调试可直接运行：
-
-```bash
-cargo run
-```
+默认产物为 `target/release/fragmenta.exe`。构建通过 Cargo 完成，无需安装 Node.js 或 NSH CLI。参见[架构与验证说明](docs/architecture/architecture.md)。

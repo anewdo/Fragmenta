@@ -1,6 +1,4 @@
-//! fragmenta-core：纯逻辑层（零 gpui 依赖）。
-//!
-//! 依赖图不含 gpui，数据逻辑可脱离 UI 框架编译与测试；模块全部依赖注入、无全局静态。
+//! fragmenta-core 提供数据模型、SQLite 存储、图库和导出。可独立于桌面框架编译和测试。
 
 pub mod db;
 pub mod export;

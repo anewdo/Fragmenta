@@ -91,7 +91,7 @@ pub struct WindowOrigin {
 impl Default for LayoutSettings {
     fn default() -> Self {
         Self {
-            sidebar_width: 255.,
+            sidebar_width: 184.,
             notes_list_width: NOTES_LIST_WIDTH_DEFAULT_PX,
             editor_source_width: 360.,
             tile_width: 300.,
