@@ -4,85 +4,55 @@
 
 <h1 align="center">Fragmenta</h1>
 
-<p align="center">
-  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-edition%202024-CE422B?logo=rust&logoColor=white" alt="Rust"></a>
-  <a href="https://crates.io/crates/gpui-kit"><img src="https://img.shields.io/badge/gpui--kit-0.9.0-4B8BBE" alt="gpui-kit"></a>
-  <a href="https://www.sqlite.org/"><img src="https://img.shields.io/badge/SQLite-rusqlite%200.40-003B57?logo=sqlite&logoColor=white" alt="SQLite"></a>
-  <a href="https://github.com/anewdo/Fragmenta/releases"><img src="https://img.shields.io/badge/platform-Windows%2010%2F11-0078D4?logo=windows&logoColor=white" alt="Windows"></a>
-</p>
+Fragmenta 是 Windows 上的本地笔记和待办应用。按 `Ctrl+Alt+N` 随时打开快捷便笺，在主窗口里检索笔记、按标签归类、预览 Markdown 和安排每日任务。
 
-Fragmenta 是一款轻量的 Windows 桌面速记与笔记管理应用：基于Rust GPUI Kit构建，原生桌面App，无WebView开销，常驻内存低、应用体积小，以单个 exe 绿色便携分发，免安装，复制到任意可写目录即可运行。
+本分支使用 [Native Shell](https://github.com/longbridge/nsh) 的 [mixed 模板](https://github.com/longbridge/nsh/blob/main/website/docs/nshm.md)。窗口、页面和交互由 TSX 实现，`ext/fragmenta-native` 把它们连接到现有的 Rust 库 `crates/fragmenta-core`。核心库继续负责 SQLite、领域模型、图片、设置和 Markdown 导出。详见[架构说明](docs/architecture/architecture.md)。
 
-## 功能
+![Markdown 编辑与预览](assets/readme/mixed-notes.png)
 
-### Markdown 预览与编辑
+<details>
+<summary>查看待办日历和快捷便笺截图</summary>
 
-![Markdown 预览与编辑](assets/readme/MarkdwonPreview.png)
+![待办日历](assets/readme/mixed-planner.png)
 
-### 待办事项
+<img src="assets/readme/mixed-tile.png" width="300" alt="快捷便笺">
+</details>
 
-![待办事项](assets/readme/Todo.png)
+## 使用
 
-### 快捷便笺
+1. 完整解压 Windows x64 的 ZIP 包到可写目录，运行其中的 `Fragmenta.exe`。保留随包分发的资源文件。
+2. 在笔记页输入标题或正文，停止输入 300 毫秒后自动保存。用 `Ctrl+S` 立即保存、`Ctrl+N` 新建。点击「预览」对照 Markdown 源码和渲染效果。
+3. 通过「图片」选择文件，或粘贴剪贴板里的图片。在标签页创建标签，在编辑器中挂载。选择多个筛选标签时，列表只显示同时满足它们的笔记。
+4. 在待办页点选日期，创建全天或指定时段的任务。快捷便笺也能查看、添加和完成当天的待办。
+5. 关闭主窗口后，默认可通过托盘重新打开。要完全退出，请在托盘菜单里选「退出」，或在设置中启用关窗退出。可在设置里修改全局快捷键、主题、字体、字号和行距。
 
-![快捷便笺1](assets/readme/StickyNote1.png)
-![快捷便笺2](assets/readme/StickyNote2.png)
-![快捷便笺3](assets/readme/StickyNote3.png)
+## 便携数据与升级
 
-### 内存占用
+- `settings.json` 与程序放在一起，记录数据位置和偏好。默认数据目录为程序旁的 `data/`，其中包括 `fragmenta.db` 和 `imgs/`。
+- 从旧版升级前，退出旧程序，备份设置和整个数据目录。保留原来的设置和数据，在原程序目录更新完整程序包。旧版若启用了开机自启，请先关闭旧启动项，再在新版按需启用。NSH 的登录启动会显示主窗口，手动传入 `--silent` 可以静默启动。
+- 迁移时在设置中选择一个空目录。成功后原目录保留为迁移时的快照。恢复默认位置前，如原位置已有数据，请先备份并移走旧快照。运行期间不要手动移动数据库或图库。
+- 需要可单独阅读的副本时，在设置中「导出全部笔记为 Markdown」。若目标目录非空，程序会在其中新建子目录存放笔记和引用的图片。
 
-|                        | 后台    | 常驻      |
-| ---------------------- | ------- | --------- |
-| 基础占用               | ≈2~3MB | ≈2~3MB   |
-| 以下数据都计算基础占用 | /       | /         |
-| 主窗口                 | /       | ≈10~15MB |
-| 单个小窗               | /       | ≈9~12MB  |
-| 5个小窗                | /       | ≈12~13MB |
+## 从源码运行
 
-## 快速开始
+需要 Windows 10 或 11 x64、MSVC 和 Windows SDK、Rust stable（edition 2024）以及 [NSH CLI v0.11.1](https://github.com/longbridge/nsh/releases/tag/v0.11.1)。在仓库根目录执行以下 PowerShell 命令。首次运行会下载构建依赖并生成 `.nsh/types/`。
 
-### 下载与运行
-
-1. 打开 [Releases](https://github.com/anewdo/Fragmenta/releases)，下载最新的 `Fragmenta_vX.Y.Z_x64.exe`。
-2. 将 exe 放到任意有写入权限的目录（避免 `Program Files` 等受保护位置），双击运行，无需安装。
-3. 首次运行如遇 SmartScreen 提示，点击「更多信息」→「仍要运行」。
-4. 按 `Ctrl+Alt+N` 呼出快捷便笺窗口；托盘图标可打开主窗口。
-
-### 文件组织
-
-默认布局：
-
-- `Fragmenta.exe`：应用本体。
-- `settings.json`：应用设置，同时是定位数据目录的唯一线索。
-- `data/`：数据目录，内含 `fragmenta.db`（笔记与待办）和 `imgs/`（图片图库）。
-
-使用建议：
-
-- 移动或备份时，把 exe、`settings.json` 与 `data/` 作为一个整体处理，不要只移动 exe。
-- 升级时先退出应用，再用新 exe 覆盖旧 exe，保留 `settings.json` 与 `data/`。
-- 更换数据位置时使用设置页的「更改存储路径」，由应用完成迁移；不要手动搬动或删除 `fragmenta.db`、`imgs/`。
-- 备份时先退出应用，再复制整个目录；应用运行期间不要移动或删除 `data/` 中的文件。
-- 修改设置请在应用内进行，不要手动编辑或删除 `settings.json`。
-
-## 从源码构建
-
-### 环境要求
-
-- Windows 10 / 11 x64
-- Rust stable 工具链（支持 edition 2024，即 1.85 及以上）
-- MSVC 目标 `x86_64-pc-windows-msvc`，以及 Visual Studio Build Tools（MSVC 编译器与 Windows SDK）
-- Git
-
-### 构建
-
-```bash
-git clone https://github.com/anewdo/Fragmenta.git
-cd Fragmenta
-cargo build --release --locked
+```powershell
+nsh check
+nsh run
 ```
 
-产物为 `target/release/fragmenta.exe`。开发调试可直接运行：
+开发宿主默认使用独立的开发数据目录。可通过 `FRAGMENTA_HOME` 指定其他目录，程序会在该目录中查找或建立 `settings.json`。运行集成测试时请使用一个新的临时目录，测试会实际写入 SQLite 和设置。
 
-```bash
-cargo run
+```powershell
+cargo fmt --all --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+$env:FRAGMENTA_HOME = Join-Path $env:TEMP ([guid]::NewGuid().ToString())
+nsh test
+Remove-Item Env:FRAGMENTA_HOME
+nsh build
+nsh package --target windows
 ```
+
+`nsh build` 生成界面包。发布使用 `nsh package --target windows`，默认输出到 `.nsh/out/`。请分发其中完整的 ZIP 文件。
