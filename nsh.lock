@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "packages": [
+    {
+      "name": "fragmenta-native",
+      "version": "0.1.1",
+      "path": "ext/fragmenta-native",
+      "module": "fragmenta-native"
+    }
+  ]
+}

@@ -22,15 +22,21 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: "v0.11.1"
+
       - name: Build
-        run: cargo build --release --locked
+        run: nsh package --target windows --out dist
 
       - name: Stage release assets
         shell: pwsh
         run: |
           $tag = "$env:GITHUB_REF_NAME"
-          $asset = "Fragmenta_${tag}_x64.exe"
-          Copy-Item target/release/fragmenta.exe $asset
+          $asset = "Fragmenta_${tag}_x64.zip"
+          $archives = @(Get-ChildItem dist -Recurse -Filter '*.zip' -File)
+          if ($archives.Count -ne 1) { throw 'Expected one NSH Windows archive' }
+          Copy-Item -LiteralPath $archives[0].FullName -Destination $asset
           $hash = (Get-FileHash -Algorithm SHA256 $asset).Hash
           "$hash  $asset" | Set-Content -Encoding utf8 SHA256SUMS.txt
           Get-Content SHA256SUMS.txt
@@ -40,7 +46,7 @@ jobs:
         shell: pwsh
         run: |
           $tag = $env:GITHUB_REF_NAME
-          $asset = "Fragmenta_${tag}_x64.exe"
+          $asset = "Fragmenta_${tag}_x64.zip"
           $repo = $env:GITHUB_REPOSITORY
 
           $notesPath = Join-Path 'docs/release-notes' "$tag.md"
@@ -61,8 +67,8 @@ jobs:
             '',
             '## 安装与升级',
             '',
-            ('- 下载 `{0}`，放到任意可写目录后直接运行，无需安装。' -f $asset),
-            '- 升级时先退出应用，再用新 exe 覆盖旧 exe，保留 `settings.json` 与 `data/`。',
+            ('- 下载 `{0}`，完整解压到可写目录，运行 `Fragmenta.exe`。' -f $asset),
+            '- 升级时先退出应用并备份数据，再更新整个程序包，保留 `settings.json` 与 `data/`。',
             '- 首次运行如遇 SmartScreen 提示，点击「更多信息」→「仍要运行」。',
             '',
             '## 完整性校验',
@@ -82,6 +88,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = $env:GITHUB_REF_NAME
-          $asset = "Fragmenta_${tag}_x64.exe"
+          $asset = "Fragmenta_${tag}_x64.zip"
           $notesFile = Join-Path $env:RUNNER_TEMP 'release-notes.md'
           gh release create $tag $asset SHA256SUMS.txt LICENSE --title "Fragmenta $tag" --notes-file $notesFile

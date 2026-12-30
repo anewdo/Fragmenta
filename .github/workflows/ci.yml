@@ -6,20 +6,18 @@ on:
     paths-ignore:
       - "docs/**"
       - "**/*.md"
-      - "assets/readme/**"
   pull_request:
     branches: [main]
     paths-ignore:
       - "docs/**"
       - "**/*.md"
-      - "assets/readme/**"
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
   check:
-    name: fmt / clippy / test
+    name: Rust and NSH mixed app
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,11 +28,27 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
+      - uses: native-shell/setup-nsh@v1
+        with:
+          version: "v0.11.1"
+
       - name: Format
         run: cargo fmt --all --check
 
       - name: Clippy
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
 
       - name: Test
-        run: cargo test
+        run: cargo test --locked --workspace
+
+      - name: Check native bindings and TypeScript
+        run: nsh check
+
+      - name: Test TSX with a temporary notebook
+        shell: pwsh
+        run: |
+          $env:FRAGMENTA_HOME = Join-Path $env:RUNNER_TEMP ([guid]::NewGuid().ToString())
+          nsh test
+
+      - name: Bundle the application
+        run: nsh build

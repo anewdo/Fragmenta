@@ -1,0 +1,11 @@
+{
+  "name": "Fragmenta",
+  "id": "com.anewdo.fragmenta",
+  "version": "0.1.1",
+  "build": 1,
+  "icon": "assets/readme/app.png",
+  "singleInstance": true,
+  "dependencies": {
+    "fragmenta-native": { "path": "ext/fragmenta-native" }
+  }
+}
